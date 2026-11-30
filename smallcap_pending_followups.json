@@ -89,5 +89,33 @@
     "fire_bar": 1316,
     "fire_date": "30-11-2026",
     "entry_close": 145.9
+  },
+  {
+    "stock": "BLUESTONE",
+    "signal": "REBOUND",
+    "fire_bar": 318,
+    "fire_date": "30-11-2026",
+    "entry_close": 695.4
+  },
+  {
+    "stock": "EQUITASBNK",
+    "signal": "REV",
+    "fire_bar": 1316,
+    "fire_date": "30-11-2026",
+    "entry_close": 52.27
+  },
+  {
+    "stock": "KTKBANK",
+    "signal": "REV",
+    "fire_bar": 1316,
+    "fire_date": "30-11-2026",
+    "entry_close": 323.3
+  },
+  {
+    "stock": "PRAJIND",
+    "signal": "REBOUND",
+    "fire_bar": 1316,
+    "fire_date": "30-11-2026",
+    "entry_close": 245.79
   }
 ]
