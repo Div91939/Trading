@@ -393,240 +393,569 @@
   },
   {
     "ticker": "ACLS",
-    "signal": "A5",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 103.0
+    "signal": "SPRED",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 106.69
+  },
+  {
+    "ticker": "ACLS",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 106.69
+  },
+  {
+    "ticker": "ACLS",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 106.69
   },
   {
     "ticker": "ACMR",
-    "signal": "A5",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 43.42
+    "signal": "SPRED",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 45.62
   },
   {
-    "ticker": "AGX",
+    "ticker": "ACMR",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 45.62
+  },
+  {
+    "ticker": "ACMR",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 293.38
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 45.62
   },
   {
     "ticker": "ARCB",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 130.97
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 133.88
   },
   {
     "ticker": "ARQT",
     "signal": "SURGE",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 30.29
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 30.39
+  },
+  {
+    "ticker": "BTU",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 17.82
   },
   {
     "ticker": "BTU",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 17.3
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 17.82
+  },
+  {
+    "ticker": "CC",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 12.05
   },
   {
     "ticker": "CC",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 11.81
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 12.05
   },
   {
     "ticker": "CENX",
-    "signal": "A5",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 31.32
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 32.04
   },
   {
-    "ticker": "CNR",
+    "ticker": "CENX",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 84.51
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 32.04
+  },
+  {
+    "ticker": "CVCO",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 705.67
   },
   {
     "ticker": "CVI",
     "signal": "REV",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 30.45
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 31.15
   },
   {
-    "ticker": "DAVE",
-    "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 246.37
+    "ticker": "DIOD",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 83.28
   },
   {
     "ticker": "DIOD",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 79.77
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 83.28
   },
   {
     "ticker": "DK",
     "signal": "REV",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 53.44
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 54.14
+  },
+  {
+    "ticker": "FORM",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 80.57
+  },
+  {
+    "ticker": "FORM",
+    "signal": "A5",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 80.57
+  },
+  {
+    "ticker": "FORM",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 80.57
   },
   {
     "ticker": "GKOS",
     "signal": "SURGE",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 264.06
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 262.21
+  },
+  {
+    "ticker": "GSHD",
+    "signal": "REV",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 43.44
   },
   {
     "ticker": "HCC",
-    "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 85.21
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 85.74
   },
   {
     "ticker": "HRI",
-    "signal": "A5",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 144.96
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 147.3
   },
   {
-    "ticker": "IBP",
-    "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 242.7
+    "ticker": "ICHR",
+    "signal": "SPRED",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 26.98
   },
   {
     "ticker": "KSS",
     "signal": "SURGE",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 27.77
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 27.73
   },
   {
-    "ticker": "KSS",
-    "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 27.77
+    "ticker": "LBRT",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 12.51
   },
   {
     "ticker": "LBRT",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 12.26
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 12.51
   },
   {
-    "ticker": "LYFT",
+    "ticker": "LEU",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 17.85
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 88.33
+  },
+  {
+    "ticker": "LUMN",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 4.0
+  },
+  {
+    "ticker": "MARA",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 5.77
+  },
+  {
+    "ticker": "MARA",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 5.77
   },
   {
     "ticker": "MIR",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 17.97
+  },
+  {
+    "ticker": "MRCY",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 17.67
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 77.0
   },
   {
     "ticker": "MXL",
-    "signal": "A5",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 44.83
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 47.17
   },
   {
     "ticker": "MXL",
-    "signal": "REV",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 44.83
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 47.17
+  },
+  {
+    "ticker": "MYRG",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 279.53
+  },
+  {
+    "ticker": "MYRG",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 279.53
+  },
+  {
+    "ticker": "NE",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 39.86
   },
   {
     "ticker": "NE",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 39.02
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 39.86
   },
   {
-    "ticker": "PARR",
-    "signal": "REV",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 60.92
+    "ticker": "PENG",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 41.94
   },
   {
     "ticker": "PENG",
     "signal": "A5",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 39.35
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 41.94
+  },
+  {
+    "ticker": "PENG",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 41.94
+  },
+  {
+    "ticker": "PI",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 166.37
+  },
+  {
+    "ticker": "PI",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 166.37
+  },
+  {
+    "ticker": "POWL",
+    "signal": "SPRED",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 164.56
+  },
+  {
+    "ticker": "POWL",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 164.56
+  },
+  {
+    "ticker": "POWL",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 164.56
+  },
+  {
+    "ticker": "PRIM",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 59.38
+  },
+  {
+    "ticker": "PRIM",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 59.38
+  },
+  {
+    "ticker": "PTEN",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 10.63
   },
   {
     "ticker": "PTEN",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 10.36
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 10.63
+  },
+  {
+    "ticker": "PTGX",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 140.66
   },
   {
     "ticker": "RCUS",
     "signal": "SURGE",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 17.67
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 18.26
   },
   {
-    "ticker": "ROAD",
-    "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 74.43
+    "ticker": "RELY",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 22.4
+  },
+  {
+    "ticker": "SDGR",
+    "signal": "SPRED",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 26.03
+  },
+  {
+    "ticker": "SDGR",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 26.03
+  },
+  {
+    "ticker": "SDGR",
+    "signal": "A5",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 26.03
+  },
+  {
+    "ticker": "SEI",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 64.71
   },
   {
     "ticker": "SEI",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 61.58
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 64.71
+  },
+  {
+    "ticker": "SHAK",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 80.44
+  },
+  {
+    "ticker": "SHAK",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 80.44
+  },
+  {
+    "ticker": "SIG",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 113.3
+  },
+  {
+    "ticker": "SIG",
+    "signal": "A5",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 113.3
+  },
+  {
+    "ticker": "SPHR",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 138.06
   },
   {
     "ticker": "TDW",
-    "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 78.19
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 79.41
   },
   {
-    "ticker": "TGTX",
+    "ticker": "TENB",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 48.89
+  },
+  {
+    "ticker": "TENB",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 48.89
+  },
+  {
+    "ticker": "TMDX",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 95.97
+  },
+  {
+    "ticker": "TPC",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 94.68
+  },
+  {
+    "ticker": "URBN",
+    "signal": "REV",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 72.69
+  },
+  {
+    "ticker": "VSAT",
     "signal": "SPRED",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 69.46
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 73.82
   },
   {
-    "ticker": "YOU",
+    "ticker": "VSAT",
+    "signal": "SURGE",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 73.82
+  },
+  {
+    "ticker": "VSAT",
+    "signal": "A5",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 73.82
+  },
+  {
+    "ticker": "VSAT",
     "signal": "MOM",
-    "fire_bar": 1295,
-    "fire_date": "27-11-2026",
-    "entry_close": 55.71
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 73.82
+  },
+  {
+    "ticker": "VSEC",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 186.95
+  },
+  {
+    "ticker": "VSXY",
+    "signal": "SPRED",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 103.08
+  },
+  {
+    "ticker": "VSXY",
+    "signal": "A5",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 103.08
+  },
+  {
+    "ticker": "VSXY",
+    "signal": "MOM",
+    "fire_bar": 1296,
+    "fire_date": "30-11-2026",
+    "entry_close": 103.08
   }
 ]
