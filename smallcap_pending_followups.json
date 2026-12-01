@@ -16,106 +16,64 @@
   {
     "stock": "AVALON",
     "signal": "REBOUND",
-    "fire_bar": 897,
-    "fire_date": "30-11-2026",
-    "entry_close": 1907.8
+    "fire_bar": 898,
+    "fire_date": "01-12-2026",
+    "entry_close": 1969.0
   },
   {
     "stock": "CCAVENUE",
     "signal": "REBOUND",
-    "fire_bar": 1313,
-    "fire_date": "30-11-2026",
-    "entry_close": 117.65
-  },
-  {
-    "stock": "CUPID",
-    "signal": "MOM",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 416.5
+    "fire_bar": 1314,
+    "fire_date": "01-12-2026",
+    "entry_close": 120.44
   },
   {
     "stock": "INOXGREEN",
     "signal": "REBOUND",
-    "fire_bar": 995,
-    "fire_date": "30-11-2026",
-    "entry_close": 109.65
-  },
-  {
-    "stock": "KRN",
-    "signal": "REBOUND",
-    "fire_bar": 537,
-    "fire_date": "30-11-2026",
-    "entry_close": 996.1
+    "fire_bar": 996,
+    "fire_date": "01-12-2026",
+    "entry_close": 111.28
   },
   {
     "stock": "SKYGOLD",
     "signal": "REBOUND",
-    "fire_bar": 963,
-    "fire_date": "30-11-2026",
-    "entry_close": 862.45
+    "fire_bar": 964,
+    "fire_date": "01-12-2026",
+    "entry_close": 898.95
   },
   {
     "stock": "SMLMAH",
     "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 4725.0
+    "fire_bar": 1317,
+    "fire_date": "01-12-2026",
+    "entry_close": 4549.9
   },
   {
     "stock": "SHILPAMED",
     "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 851.65
+    "fire_bar": 1317,
+    "fire_date": "01-12-2026",
+    "entry_close": 904.5
   },
   {
     "stock": "STLTECH",
     "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 628.6
+    "fire_bar": 1317,
+    "fire_date": "01-12-2026",
+    "entry_close": 623.5
   },
   {
     "stock": "THOMASCOOK",
     "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 128.3
+    "fire_bar": 1317,
+    "fire_date": "01-12-2026",
+    "entry_close": 126.87
   },
   {
     "stock": "V2RETAIL",
     "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 145.9
-  },
-  {
-    "stock": "BLUESTONE",
-    "signal": "REBOUND",
-    "fire_bar": 318,
-    "fire_date": "30-11-2026",
-    "entry_close": 695.4
-  },
-  {
-    "stock": "EQUITASBNK",
-    "signal": "REV",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 52.27
-  },
-  {
-    "stock": "KTKBANK",
-    "signal": "REV",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 323.3
-  },
-  {
-    "stock": "PRAJIND",
-    "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "30-11-2026",
-    "entry_close": 245.79
+    "fire_bar": 1317,
+    "fire_date": "01-12-2026",
+    "entry_close": 145.61
   }
 ]
