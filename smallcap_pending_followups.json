@@ -75,5 +75,26 @@
     "fire_bar": 1317,
     "fire_date": "01-12-2026",
     "entry_close": 145.61
+  },
+  {
+    "stock": "BLUESTONE",
+    "signal": "REBOUND",
+    "fire_bar": 319,
+    "fire_date": "01-12-2026",
+    "entry_close": 668.35
+  },
+  {
+    "stock": "GREAVESCOT",
+    "signal": "MOM",
+    "fire_bar": 1317,
+    "fire_date": "01-12-2026",
+    "entry_close": 356.0
+  },
+  {
+    "stock": "SHRIPISTON",
+    "signal": "MOM",
+    "fire_bar": 1316,
+    "fire_date": "01-12-2026",
+    "entry_close": 4381.0
   }
 ]
