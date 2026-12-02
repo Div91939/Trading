@@ -54,5 +54,19 @@
     "fire_bar": 1318,
     "fire_date": "02-12-2026",
     "entry_close": 144.88
+  },
+  {
+    "stock": "BLUESTONE",
+    "signal": "REBOUND",
+    "fire_bar": 320,
+    "fire_date": "02-12-2026",
+    "entry_close": 650.65
+  },
+  {
+    "stock": "EQUITASBNK",
+    "signal": "REV",
+    "fire_bar": 1318,
+    "fire_date": "02-12-2026",
+    "entry_close": 51.11
   }
 ]
