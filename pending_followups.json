@@ -2,22 +2,8 @@
   {
     "stock": "ADANIGREEN",
     "signal": "REV",
-    "fire_bar": 1326,
-    "fire_date": "01-12-2026",
-    "entry_close": 1227.0
-  },
-  {
-    "stock": "ADANIENSOL",
-    "signal": "REV",
-    "fire_bar": 1321,
-    "fire_date": "01-12-2026",
-    "entry_close": 1285.0
-  },
-  {
-    "stock": "EDELWEISS",
-    "signal": "REV",
-    "fire_bar": 1326,
-    "fire_date": "01-12-2026",
-    "entry_close": 120.3
+    "fire_bar": 1327,
+    "fire_date": "02-12-2026",
+    "entry_close": 1236.0
   }
 ]

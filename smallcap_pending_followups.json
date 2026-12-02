@@ -14,108 +14,45 @@
     "entry_close": 4314.2
   },
   {
-    "stock": "AVALON",
-    "signal": "REBOUND",
-    "fire_bar": 898,
-    "fire_date": "01-12-2026",
-    "entry_close": 1969.0
-  },
-  {
     "stock": "CCAVENUE",
     "signal": "REBOUND",
-    "fire_bar": 1314,
-    "fire_date": "01-12-2026",
-    "entry_close": 120.44
+    "fire_bar": 1315,
+    "fire_date": "02-12-2026",
+    "entry_close": 121.6
   },
   {
     "stock": "INOXGREEN",
     "signal": "REBOUND",
-    "fire_bar": 996,
-    "fire_date": "01-12-2026",
-    "entry_close": 111.28
-  },
-  {
-    "stock": "SKYGOLD",
-    "signal": "REBOUND",
-    "fire_bar": 964,
-    "fire_date": "01-12-2026",
-    "entry_close": 898.95
+    "fire_bar": 997,
+    "fire_date": "02-12-2026",
+    "entry_close": 108.41
   },
   {
     "stock": "SMLMAH",
     "signal": "REBOUND",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 4549.9
-  },
-  {
-    "stock": "SHILPAMED",
-    "signal": "REBOUND",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 904.5
+    "fire_bar": 1318,
+    "fire_date": "02-12-2026",
+    "entry_close": 4500.0
   },
   {
     "stock": "STLTECH",
     "signal": "REBOUND",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 623.5
+    "fire_bar": 1318,
+    "fire_date": "02-12-2026",
+    "entry_close": 661.75
   },
   {
     "stock": "THOMASCOOK",
     "signal": "REBOUND",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 126.87
+    "fire_bar": 1318,
+    "fire_date": "02-12-2026",
+    "entry_close": 131.79
   },
   {
     "stock": "V2RETAIL",
     "signal": "REBOUND",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 145.61
-  },
-  {
-    "stock": "BLUESTONE",
-    "signal": "REBOUND",
-    "fire_bar": 319,
-    "fire_date": "01-12-2026",
-    "entry_close": 668.35
-  },
-  {
-    "stock": "GREAVESCOT",
-    "signal": "MOM",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 356.0
-  },
-  {
-    "stock": "SHRIPISTON",
-    "signal": "MOM",
-    "fire_bar": 1316,
-    "fire_date": "01-12-2026",
-    "entry_close": 4381.0
-  },
-  {
-    "stock": "EQUITASBNK",
-    "signal": "REV",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 52.17
-  },
-  {
-    "stock": "ICIL",
-    "signal": "MOM",
-    "fire_bar": 1317,
-    "fire_date": "01-12-2026",
-    "entry_close": 665.25
-  },
-  {
-    "stock": "OPTIEMUS",
-    "signal": "REBOUND",
-    "fire_bar": 1316,
-    "fire_date": "01-12-2026",
-    "entry_close": 751.65
+    "fire_bar": 1318,
+    "fire_date": "02-12-2026",
+    "entry_close": 144.88
   }
 ]
