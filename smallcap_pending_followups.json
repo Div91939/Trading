@@ -47,5 +47,19 @@
     "fire_bar": 1319,
     "fire_date": "03-12-2026",
     "entry_close": 149.19
+  },
+  {
+    "stock": "INOXGREEN",
+    "signal": "REBOUND",
+    "fire_bar": 998,
+    "fire_date": "03-12-2026",
+    "entry_close": 106.52
+  },
+  {
+    "stock": "SOUTHBANK",
+    "signal": "REV",
+    "fire_bar": 1319,
+    "fire_date": "03-12-2026",
+    "entry_close": 54.46
   }
 ]

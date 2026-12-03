@@ -5,5 +5,12 @@
     "fire_bar": 1328,
     "fire_date": "03-12-2026",
     "entry_close": 1219.9
+  },
+  {
+    "stock": "EDELWEISS",
+    "signal": "REV",
+    "fire_bar": 1328,
+    "fire_date": "03-12-2026",
+    "entry_close": 117.65
   }
 ]
