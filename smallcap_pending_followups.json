@@ -16,57 +16,36 @@
   {
     "stock": "CCAVENUE",
     "signal": "REBOUND",
-    "fire_bar": 1315,
-    "fire_date": "02-12-2026",
-    "entry_close": 121.6
-  },
-  {
-    "stock": "INOXGREEN",
-    "signal": "REBOUND",
-    "fire_bar": 997,
-    "fire_date": "02-12-2026",
-    "entry_close": 108.41
-  },
-  {
-    "stock": "SMLMAH",
-    "signal": "REBOUND",
-    "fire_bar": 1318,
-    "fire_date": "02-12-2026",
-    "entry_close": 4500.0
-  },
-  {
-    "stock": "STLTECH",
-    "signal": "REBOUND",
-    "fire_bar": 1318,
-    "fire_date": "02-12-2026",
-    "entry_close": 661.75
-  },
-  {
-    "stock": "THOMASCOOK",
-    "signal": "REBOUND",
-    "fire_bar": 1318,
-    "fire_date": "02-12-2026",
-    "entry_close": 131.79
-  },
-  {
-    "stock": "V2RETAIL",
-    "signal": "REBOUND",
-    "fire_bar": 1318,
-    "fire_date": "02-12-2026",
-    "entry_close": 144.88
-  },
-  {
-    "stock": "BLUESTONE",
-    "signal": "REBOUND",
-    "fire_bar": 320,
-    "fire_date": "02-12-2026",
-    "entry_close": 650.65
+    "fire_bar": 1316,
+    "fire_date": "03-12-2026",
+    "entry_close": 123.03
   },
   {
     "stock": "EQUITASBNK",
     "signal": "REV",
-    "fire_bar": 1318,
-    "fire_date": "02-12-2026",
-    "entry_close": 51.11
+    "fire_bar": 1319,
+    "fire_date": "03-12-2026",
+    "entry_close": 50.59
+  },
+  {
+    "stock": "SMLMAH",
+    "signal": "REBOUND",
+    "fire_bar": 1319,
+    "fire_date": "03-12-2026",
+    "entry_close": 4385.0
+  },
+  {
+    "stock": "STLTECH",
+    "signal": "REBOUND",
+    "fire_bar": 1319,
+    "fire_date": "03-12-2026",
+    "entry_close": 668.75
+  },
+  {
+    "stock": "V2RETAIL",
+    "signal": "REBOUND",
+    "fire_bar": 1319,
+    "fire_date": "03-12-2026",
+    "entry_close": 149.19
   }
 ]
