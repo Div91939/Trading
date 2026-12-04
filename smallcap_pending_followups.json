@@ -61,5 +61,19 @@
     "fire_bar": 1320,
     "fire_date": "04-12-2026",
     "entry_close": 147.8
+  },
+  {
+    "stock": "AARTIPHARM",
+    "signal": "MOM",
+    "fire_bar": 952,
+    "fire_date": "04-12-2026",
+    "entry_close": 1119.5
+  },
+  {
+    "stock": "EQUITASBNK",
+    "signal": "REV",
+    "fire_bar": 1320,
+    "fire_date": "04-12-2026",
+    "entry_close": 49.98
   }
 ]
