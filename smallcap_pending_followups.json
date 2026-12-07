@@ -33,5 +33,40 @@
     "fire_bar": 1321,
     "fire_date": "07-12-2026",
     "entry_close": 144.17
+  },
+  {
+    "stock": "GRWRHITECH",
+    "signal": "REV",
+    "fire_bar": 1198,
+    "fire_date": "07-12-2026",
+    "entry_close": 7005.0
+  },
+  {
+    "stock": "GRWRHITECH",
+    "signal": "REBOUND",
+    "fire_bar": 1198,
+    "fire_date": "07-12-2026",
+    "entry_close": 7005.0
+  },
+  {
+    "stock": "INOXGREEN",
+    "signal": "REBOUND",
+    "fire_bar": 1000,
+    "fire_date": "07-12-2026",
+    "entry_close": 111.0
+  },
+  {
+    "stock": "KITEX",
+    "signal": "REBOUND",
+    "fire_bar": 1321,
+    "fire_date": "07-12-2026",
+    "entry_close": 166.6
+  },
+  {
+    "stock": "DBREALTY",
+    "signal": "REV",
+    "fire_bar": 1321,
+    "fire_date": "07-12-2026",
+    "entry_close": 76.19
   }
 ]
