@@ -14,66 +14,24 @@
     "entry_close": 4314.2
   },
   {
-    "stock": "INOXGREEN",
-    "signal": "REBOUND",
-    "fire_bar": 999,
-    "fire_date": "04-12-2026",
-    "entry_close": 111.85
-  },
-  {
-    "stock": "RATEGAIN",
-    "signal": "REV",
-    "fire_bar": 1229,
-    "fire_date": "04-12-2026",
-    "entry_close": 619.0
-  },
-  {
-    "stock": "REFEX",
-    "signal": "REBOUND",
-    "fire_bar": 1319,
-    "fire_date": "04-12-2026",
-    "entry_close": 218.84
-  },
-  {
-    "stock": "SKYGOLD",
-    "signal": "REBOUND",
-    "fire_bar": 967,
-    "fire_date": "04-12-2026",
-    "entry_close": 926.05
-  },
-  {
     "stock": "SMLMAH",
     "signal": "REBOUND",
-    "fire_bar": 1320,
-    "fire_date": "04-12-2026",
-    "entry_close": 4444.4
+    "fire_bar": 1321,
+    "fire_date": "07-12-2026",
+    "entry_close": 4562.3
   },
   {
     "stock": "STLTECH",
     "signal": "REBOUND",
-    "fire_bar": 1320,
-    "fire_date": "04-12-2026",
-    "entry_close": 643.6
+    "fire_bar": 1321,
+    "fire_date": "07-12-2026",
+    "entry_close": 632.0
   },
   {
     "stock": "V2RETAIL",
     "signal": "REBOUND",
-    "fire_bar": 1320,
-    "fire_date": "04-12-2026",
-    "entry_close": 147.8
-  },
-  {
-    "stock": "AARTIPHARM",
-    "signal": "MOM",
-    "fire_bar": 952,
-    "fire_date": "04-12-2026",
-    "entry_close": 1119.5
-  },
-  {
-    "stock": "EQUITASBNK",
-    "signal": "REV",
-    "fire_bar": 1320,
-    "fire_date": "04-12-2026",
-    "entry_close": 49.98
+    "fire_bar": 1321,
+    "fire_date": "07-12-2026",
+    "entry_close": 144.17
   }
 ]
