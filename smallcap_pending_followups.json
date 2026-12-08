@@ -47,5 +47,19 @@
     "fire_bar": 1322,
     "fire_date": "08-12-2026",
     "entry_close": 145.95
+  },
+  {
+    "stock": "BBOX",
+    "signal": "MOM",
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 1073.8
+  },
+  {
+    "stock": "TI",
+    "signal": "MOM",
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 590.1
   }
 ]

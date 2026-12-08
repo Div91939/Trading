@@ -5,5 +5,12 @@
     "fire_bar": 1335,
     "fire_date": "08-12-2026",
     "entry_close": 2521.6
+  },
+  {
+    "stock": "ADANIPOWER",
+    "signal": "REV",
+    "fire_bar": 1333,
+    "fire_date": "08-12-2026",
+    "entry_close": 186.6
   }
 ]
