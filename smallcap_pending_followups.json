@@ -14,59 +14,38 @@
     "entry_close": 4314.2
   },
   {
+    "stock": "KITEX",
+    "signal": "REBOUND",
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 165.64
+  },
+  {
     "stock": "SMLMAH",
     "signal": "REBOUND",
-    "fire_bar": 1321,
-    "fire_date": "07-12-2026",
-    "entry_close": 4562.3
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 4567.0
+  },
+  {
+    "stock": "STLTECH",
+    "signal": "REV",
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 582.0
   },
   {
     "stock": "STLTECH",
     "signal": "REBOUND",
-    "fire_bar": 1321,
-    "fire_date": "07-12-2026",
-    "entry_close": 632.0
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 582.0
   },
   {
     "stock": "V2RETAIL",
     "signal": "REBOUND",
-    "fire_bar": 1321,
-    "fire_date": "07-12-2026",
-    "entry_close": 144.17
-  },
-  {
-    "stock": "GRWRHITECH",
-    "signal": "REV",
-    "fire_bar": 1198,
-    "fire_date": "07-12-2026",
-    "entry_close": 7005.0
-  },
-  {
-    "stock": "GRWRHITECH",
-    "signal": "REBOUND",
-    "fire_bar": 1198,
-    "fire_date": "07-12-2026",
-    "entry_close": 7005.0
-  },
-  {
-    "stock": "INOXGREEN",
-    "signal": "REBOUND",
-    "fire_bar": 1000,
-    "fire_date": "07-12-2026",
-    "entry_close": 111.0
-  },
-  {
-    "stock": "KITEX",
-    "signal": "REBOUND",
-    "fire_bar": 1321,
-    "fire_date": "07-12-2026",
-    "entry_close": 166.6
-  },
-  {
-    "stock": "DBREALTY",
-    "signal": "REV",
-    "fire_bar": 1321,
-    "fire_date": "07-12-2026",
-    "entry_close": 76.19
+    "fire_bar": 1322,
+    "fire_date": "08-12-2026",
+    "entry_close": 145.95
   }
 ]
