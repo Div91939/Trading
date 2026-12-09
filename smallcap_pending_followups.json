@@ -14,52 +14,38 @@
     "entry_close": 4314.2
   },
   {
-    "stock": "KITEX",
-    "signal": "REBOUND",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 165.64
-  },
-  {
-    "stock": "SMLMAH",
-    "signal": "REBOUND",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 4567.0
-  },
-  {
-    "stock": "STLTECH",
-    "signal": "REV",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 582.0
-  },
-  {
-    "stock": "STLTECH",
-    "signal": "REBOUND",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 582.0
-  },
-  {
-    "stock": "V2RETAIL",
-    "signal": "REBOUND",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 145.95
-  },
-  {
     "stock": "BBOX",
     "signal": "MOM",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 1073.8
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 1110.15
   },
   {
-    "stock": "TI",
+    "stock": "GOKEX",
     "signal": "MOM",
-    "fire_bar": 1322,
-    "fire_date": "08-12-2026",
-    "entry_close": 590.1
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 841.85
+  },
+  {
+    "stock": "KITEX",
+    "signal": "REBOUND",
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 165.27
+  },
+  {
+    "stock": "STLTECH",
+    "signal": "REBOUND",
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 592.45
+  },
+  {
+    "stock": "THOMASCOOK",
+    "signal": "REBOUND",
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 135.13
   }
 ]
