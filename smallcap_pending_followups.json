@@ -47,5 +47,26 @@
     "fire_bar": 1323,
     "fire_date": "09-12-2026",
     "entry_close": 135.13
+  },
+  {
+    "stock": "RATEGAIN",
+    "signal": "REBOUND",
+    "fire_bar": 1232,
+    "fire_date": "09-12-2026",
+    "entry_close": 651.0
+  },
+  {
+    "stock": "SHILPAMED",
+    "signal": "REBOUND",
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 885.55
+  },
+  {
+    "stock": "V2RETAIL",
+    "signal": "REBOUND",
+    "fire_bar": 1323,
+    "fire_date": "09-12-2026",
+    "entry_close": 143.06
   }
 ]
