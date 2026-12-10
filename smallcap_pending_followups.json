@@ -26,5 +26,26 @@
     "fire_bar": 1324,
     "fire_date": "10-12-2026",
     "entry_close": 626.0
+  },
+  {
+    "stock": "AURIONPRO",
+    "signal": "REBOUND",
+    "fire_bar": 1324,
+    "fire_date": "10-12-2026",
+    "entry_close": 648.2
+  },
+  {
+    "stock": "SHILPAMED",
+    "signal": "REBOUND",
+    "fire_bar": 1324,
+    "fire_date": "10-12-2026",
+    "entry_close": 871.2
+  },
+  {
+    "stock": "THOMASCOOK",
+    "signal": "REBOUND",
+    "fire_bar": 1324,
+    "fire_date": "10-12-2026",
+    "entry_close": 131.85
   }
 ]
