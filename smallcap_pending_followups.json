@@ -54,5 +54,26 @@
     "fire_bar": 1325,
     "fire_date": "11-12-2026",
     "entry_close": 592.0
+  },
+  {
+    "stock": "INOXGREEN",
+    "signal": "REBOUND",
+    "fire_bar": 1004,
+    "fire_date": "11-12-2026",
+    "entry_close": 110.86
+  },
+  {
+    "stock": "OPTIEMUS",
+    "signal": "REBOUND",
+    "fire_bar": 1324,
+    "fire_date": "11-12-2026",
+    "entry_close": 740.0
+  },
+  {
+    "stock": "STLTECH",
+    "signal": "REV",
+    "fire_bar": 1325,
+    "fire_date": "11-12-2026",
+    "entry_close": 584.9
   }
 ]
