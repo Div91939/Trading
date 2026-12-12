@@ -42,6 +42,18 @@ assignment, not JSON fetched over the network) so dashboard.html can be
 opened by double-clicking it -- no local server, no command line. A plain
 fetch() of a .json file is blocked by the browser for file:// pages; a
 <script src="dashboard_data.js"> tag is not.
+
+SAME-DAY ENTRY (per explicit request, Dec 2026): a trade enters at the fire
+day's OWN close, not the next bar's open. This means a fire detected on the
+most recent available bar is recorded immediately (as a fresh, 0%-unrealized
+open position) rather than waiting for a following day's bar to exist to
+supply an entry price. Honest caveat: entering at the same close used to
+compute the signal is a small look-ahead relative to a strict walk-forward
+backtest (a real order placed after the day's close can't fill at that
+day's close) -- acceptable for this paper/dry-run bookkeeping tool, but
+worth knowing about if these numbers are ever compared against a
+stricter backtest. Exit checking still starts the following bar, so
+"exit as soon as either condition is detected" is unaffected by this.
 """
 import os
 import sys
@@ -141,7 +153,7 @@ def run_combined():
 
         in_pos_until = -1
         i = 252
-        while i < n - 1:
+        while i < n:
             if i <= in_pos_until:
                 i += 1
                 continue
@@ -167,11 +179,11 @@ def run_combined():
                 i += 1
                 continue
 
-            entry_idx = i + 1
-            if entry_idx >= n:
-                i += 1
-                continue
-            entry_price = df["Open"].iloc[entry_idx]
+            # Same-day entry: fills at the fire day's own close (see module
+            # docstring). entry_idx == i, so this is valid even when i is the
+            # most recent available bar -- no next-day bar is required.
+            entry_idx = i
+            entry_price = df["Close"].iloc[entry_idx]
             if entry_price <= 0 or np.isnan(entry_price):
                 i += 1
                 continue
@@ -228,7 +240,7 @@ def run_smallcap():
 
         in_pos_until = -1
         i = 252
-        while i < n - 1:
+        while i < n:
             if i <= in_pos_until:
                 i += 1
                 continue
@@ -238,17 +250,19 @@ def run_smallcap():
                 fired = "REV"
             elif S.check_mom(F, i):
                 fired = "MOM"
-            elif S.check_rebound(F, i):
-                fired = "REBOUND"
+            else:
+                reb, _p = S.check_rebound(F, i)
+                if reb:
+                    fired = "REBOUND"
             if fired is None or fire_date < START_DATE:
                 i += 1
                 continue
 
-            entry_idx = i + 1
-            if entry_idx >= n:
-                i += 1
-                continue
-            entry_price = df["Open"].iloc[entry_idx]
+            # Same-day entry: fills at the fire day's own close (see module
+            # docstring). entry_idx == i, so this is valid even when i is the
+            # most recent available bar -- no next-day bar is required.
+            entry_idx = i
+            entry_price = df["Close"].iloc[entry_idx]
             if entry_price <= 0 or np.isnan(entry_price):
                 i += 1
                 continue
@@ -554,9 +568,6 @@ def main():
         f.write("window.DRYRUN_DATA = ")
         json.dump(out, f)
         f.write(";\n")
-
-    print(f"dry run updated: combined {len(c_closed)}c/{len(c_open)}o, "
-          f"smallcap {len(s_closed)}c/{len(s_open)}o, as of {out['generated_at']}")
 
 
 if __name__ == "__main__":
