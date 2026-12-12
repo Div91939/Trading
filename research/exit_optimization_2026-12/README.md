@@ -311,3 +311,216 @@ but intraday wicks stop out future runners, so avg, core and P&L fall
 - The losing side (avg loser about −11% with close-based stops) is what makes
   weak years fragile. That's a loss-side and entry problem, not an upside-exit
   problem.
+
+## Stage 6: cutting the losers (`run_stage6a.py`, `run_stage6b.py`, `stage6b_grid.csv`)
+
+Base exit is the live ratchet. Every fire since 2022-07 (18,419, no budget)
+was studied, then 252 combinations were run inside the Rs 10L budget.
+
+**6A. Can entry facts predict a stop-out?** Mostly no.
+- Stop-outs are 39–47% across quintiles of volatility, 5/20/60-day returns,
+  distance from the 20/50/200-day averages and the 52-week high, the fire-day
+  candle, volume and market trend.
+- Where a fact separates them, the direction flips between years.
+- Blind year-by-year skip rules did not improve avg or stop-out rate.
+
+**The exception:** stocks with **2 or more lower-circuit days in the last 20**
+(about 300 fires).
+
+| Year | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Avg net % | −1.9 | −2.1 | −3.1 | −3.1 | −3.7 |
+| Stopped | 54% | 56% | 52% | 69% | 64% |
+
+Negative every year.
+
+**Early path:** trades below −7% on day 3 end at the stop 86% of the time.
+But trades at −5% to −7% still average about −2% if held, so cutting
+them at −6% saves stop-outs without saving money.
+
+**6B. Inside the budget:**
+
+| Rs 10L, 2022-07 → 2026-12 | Stop-outs | All losing trades | Avg loser | Avg | Core | P&L |
+|---|---|---|---|---|---|---|
+| Live ratchet | 40.6% | 45.3% | −11.2% | 6.03% | 1.56% | Rs 21.8L |
+| **+ skip ≥2 lower-circuit days in 20** | 39.8% | 44.5% | −11.3% | **6.33%** | **1.61%** | **Rs 22.9L** |
+| + day-7 cut below −5% | **32.1%** | 46.7% | −10.4% | 5.85% | 1.21% | Rs 22.7L |
+| + both | 31.8% | 47.2% | −10.2% | 5.78% | 1.27% | Rs 22.3L |
+| Max 20 days if never +15% | 28.8% | 46.7% | −9.1% | 4.31% | 0.09% | Rs 20.3L |
+| Day-10 flat cut | 28.8% | 49.2% | −9.0% | 5.40% | 0.71% | Rs 23.4L |
+
+**Findings:**
+- Early, flat and time cuts **turn −10% stop-outs into smaller losses**, but
+  the share of losing trades stays at about 45–50%, and avg and core fall.
+- Walk-forward picks cut stop-outs from 40% to 28–36%, but test-year P&L and
+  core were below the plain ratchet's.
+- Only the lower-circuit skip improves avg, core and P&L together, and its
+  losing group is negative in every year.
+- A cooldown after a losing exit helped avg at 60 days but cost P&L.
+- The losing rate (~45%) is set by the signals. The exit can only make
+  losses smaller, not fewer.
+
+## Stage 7: per-stock kill switch after n losses in a row (`run_stage7.py`, `stage7_grid.csv`)
+
+After n losing trades in a row a stock is switched off, from that loser's
+exit date. Ways back on:
+- never;
+- after 90, 180 or 365 calendar days;
+- "paper winner": while off, its fires are paper-traded, and it is back on
+  after a paper trade would have won.
+
+Setup: live ratchet exit, Rs 10L budget, n = 2–5.
+
+**A stock's past losses say little about its next trade:**
+
+| Losses in a row just before | 0 | 1 | 2 | 3 | 4 | 5+ |
+|---|---|---|---|---|---|---|
+| Next trade avg net % | 6.8 | 5.0 | 4.2 | 4.7 | 11.7 | 2.3 |
+| Next trade win % | 56 | 53 | 54 | 51 | 58 | 54 |
+
+After a losing streak the next trade is somewhat weaker, but still clearly
+profitable on average, so switching the stock off mostly gives up profitable
+trades.
+
+| Rs 10L, 2022-07 → 2026-12 | Losing % | Avg | Core | P&L | Switch-offs |
+|---|---|---|---|---|---|
+| No kill switch | 45.3 | 6.03 | 1.56 | Rs 21.8L | 0 |
+| 2 in a row → off forever | 43.1 | 6.83 | 2.10 | **Rs 12.5L** | 114 stocks |
+| 2 in a row → paper winner | 44.7 | 6.21 | 1.59 | Rs 22.1L | 224 |
+| 3 in a row → off 90 days | 45.1 | 6.41 | 1.70 | Rs 22.7L | 91 |
+| 3 in a row → off 180 days | 46.0 | 5.93 | 1.29 | Rs 21.1L | 92 |
+| 3 in a row → paper winner | 45.2 | 6.22 | 1.62 | Rs 22.1L | 93 |
+| 4 in a row → off 90 days | 45.2 | 6.03 | 1.50 | Rs 21.7L | 41 |
+| 5 in a row → off 90 days | 45.2 | 6.11 | 1.66 | Rs 22.3L | 13 |
+
+**Findings:**
+- No setting reduces the losing rate in a meaningful way (43–47% everywhere).
+- "Off forever" settings shrink the universe and cost a lot of P&L.
+- "3 in a row → off 90 days" is level or better in P&L every year, but its
+  neighbours (180 or 365 days, 2 or 4 losses) are not, so it looks like noise.
+- Walk-forward pick, 2023–26: avg 6.9–7.1% against 7.0%, core 2.5% against
+  2.6%, P&L Rs 18.2–21.3L against Rs 21.1L. No reliable gain.
+
+**Not adopted.**
+
+## Stage 8: add to winners, outside the budget (`run_stage8.py`, `stage8_grid.csv`)
+
+The live system runs unchanged: 1,810 trades, Rs 21.8L. When an open
+position closes at or above +X%, a second Rs 20k is bought at that close,
+once per position, from separate capital outside the Rs 10L budget.
+
+The add-on exits either with the position, or the same but with its own −10%
+stop on its buy price (checked on the close). Results are for the add-on legs
+alone.
+
+| Add-on rule, 2022-07 → 2026-12 | Add-ons | Avg | Core | Median | Win % | P&L | Peak / avg extra capital | Return on extra capital |
+|---|---|---|---|---|---|---|---|---|
+| +5%, exit with position | 1,257 | 5.61% | 1.23% | −0.4% | 48 | Rs 14.1L | 9.8L / 6.0L | 54%/yr |
+| +10%, exit with position | 995 | 5.77% | 1.37% | −3.4% | 33 | Rs 11.5L | 9.4L / 4.0L | 65%/yr |
+| +15%, own −10% stop | 682 | 7.37% | 2.92% | −5.9% | 42 | Rs 10.1L | 8.8L / 3.0L | 78%/yr |
+| **+20%, own −10% stop** | **505** | **8.52%** | **4.06%** | −1.1% | 49 | **Rs 8.6L** | 8.2L / 2.4L | 82%/yr |
+| +25%, own −10% stop | 414 | 8.44% | 4.06% | +0.9% | 52 | Rs 7.0L | 7.0L / 1.8L | 86%/yr |
+| "Within 10 days" versions | | | | | | Smaller P&L, weaker core, 2025 negative | | |
+
+Core = avg excluding the best 5% of add-ons.
+
+**Add at +20% with its own −10% stop, by year:**
+
+| | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Avg % | 7.2 | 15.2 | 5.9 | 5.0 | 7.2 |
+| Core % | 2.8 | 9.7 | 0.9 | 1.9 | 3.7 |
+| P&L, Rs L | 0.39 | 4.05 | 1.62 | 1.00 | 1.55 |
+
+Positive avg and core in every year. Its neighbours (+15% and +25%) are also
+positive in most years, so +20% isn't a one-off.
+
+Walk-forward picking by add-on P&L chose +5% or +7% (the most volume):
+Rs 11.1L of add-on P&L over 2023–26.
+
+**Caveats:**
+- Add-ons double the exposure to the same stock at its most extended point.
+- Peak extra capital reaches about Rs 8L in strong rallies (average about
+  Rs 2.4L), because many positions are above +20% at once.
+- The add-on's median trade is about 0%, so it depends on continued runs.
+
+### Stage 8B: add-on ladder, +Rs 20k at every +5% above the first entry (`run_stage8b.py`, `stage8b_grid.csv`)
+
+Each level (+5%, +10%, +15%, …) is bought once, at the first close at or
+above it, from capital outside the budget. Results are for the add-on legs
+alone (Rs L = lakh).
+
+| Ladder | Add-ons | Max in one stock | Avg | Core | Win % | P&L | Peak / avg extra capital | Return on extra capital |
+|---|---|---|---|---|---|---|---|---|
+| Max 2 (+5, +10) | 2,252 | 2 | 5.7% | 1.3% | 41 | Rs 25.6L | 19L / 10L | 58%/yr |
+| Max 4 (to +20%) | 3,439 | 4 | 6.4% | 2.0% | 43 | Rs 44.0L | 36L / 15L | 65%/yr |
+| Max 6 (to +30%) | 4,203 | 6 | 6.7% | 2.3% | 45 | Rs 56.5L | 48L / 19L | 68%/yr |
+| Max 8 (to +40%) | 4,739 | 8 | 6.9% | 2.5% | 46 | Rs 65.1L | 57L / 21L | 70%/yr |
+| Unlimited | 6,174 | **80** | 7.3% | 2.8% | 48 | Rs 89.6L | **71L / 26L** | 79%/yr |
+
+(These rows exit with the position. Own −10% stops are slightly worse
+everywhere.)
+
+**By level** (unlimited, own stop):
+
+| Level | +5% | +10% | +15% | +20% | +25% | +30% to +50% |
+|---|---|---|---|---|---|---|
+| Avg % | 4.6 | 5.4 | 7.4 | 8.5 | 8.4 | 7.0–7.4 |
+
+Every level is profitable on average. Higher levels are better per add-on and
+more consistent; +5% and +10% have a negative core in 2022 and 2025.
+
+**Caveat:** this is leverage on winners. Extra capital is several times the Rs
+10L main budget (peak Rs 19L at max 2, Rs 71L uncapped), and it concentrates
+up to Rs 1.6L per stock at max 8 (Rs 16L uncapped). It works because positions
+that have risen tend to keep rising under this exit.
+
+### Stages 8C/8D: the ladder with a fixed add-on pot, and higher starting points (`run_stage8c.py`, `run_stage8d.py`)
+
+With a fixed pot (add-ons skipped while it's full), the early +5%/+10% rungs
+fill the pot first and crowd out the better, higher rungs.
+
+| Ladder, exit with position | Pot | Add-ons | Avg | Core | Win % | P&L | Avg capital used | Return on it | Core by year 22/23/24/25/26 |
+|---|---|---|---|---|---|---|---|---|---|
+| Every +5% from +5%, uncapped | Rs 10L | 2,028 | 5.7% | 1.7% | 45 | Rs 23.0L | 8.8L | 60%/yr | −0.8 / 7.5 / 2.8 / −1.0 / −0.3 |
+| Every +5% from +15%, uncapped | Rs 10L | 1,808 | 7.0% | 3.1% | 50 | Rs 25.3L | 7.4L | 78%/yr | 4.1 / 7.7 / 2.5 / 1.5 / 0.7 |
+| **Every +5% from +20%, uncapped** | Rs 10L | 1,682 | 6.8% | 3.1% | 53 | Rs 23.0L | 6.7L | 78%/yr | **5.3 / 7.0 / 2.1 / 2.2 / 0.6** |
+| Every +5% from +20%, max 4 | Rs 10L | 1,181 | 7.6% | 3.5% | 52 | Rs 17.9L | 5.5L | 74%/yr | 2.4 / 7.8 / 0.2 / 3.3 / 2.5 |
+| Every +5% from +20%, max 4 | Rs 5L | 742 | 7.6% | 3.8% | 53 | Rs 11.2L | 3.6L | 72%/yr | 4.5 / 5.0 / 1.8 / 5.3 / 3.4 |
+
+**Findings:**
+- Starting the ladder at +20% (or +15%) keeps the same total P&L inside a
+  Rs 10L pot as the from-+5% ladder, with better avg and core and a positive
+  core in every year.
+- These starting points were chosen after seeing the per-level results, so
+  they're in-sample; the per-level pattern (higher rungs better) holds in
+  most years.
+
+## Stage 9: don't sell a still-rising winner at day 60 (`run_stage9.py`)
+
+At an armed trade's 60-day limit, if it's "still rising", switch to a trail
+10% below the highest close (on the close; +9% lock kept; no time limit).
+Judged on the whole system: main book (Rs 10L) plus the add-on ladder (from
++20%, Rs 15L pot).
+
+| Day-60 rule | Main avg | Main core | Main P&L | Held past 60d (avg) | Add-on avg | Add-on core | Add-on P&L | **System P&L** |
+|---|---|---|---|---|---|---|---|---|
+| Sell at day 60 (live) | 6.03% | 1.56% | Rs 21.8L | — | 7.09% | 3.17% | Rs 31.2L | **Rs 53.0L** |
+| Continue always | 6.84% | 1.12% | Rs 23.0L | 199 (+64%) | 10.28% | 3.77% | Rs 38.0L | Rs 61.0L |
+| If close > 20-day avg | 6.68% | 1.04% | Rs 22.8L | 139 (+74%) | 10.53% | 4.26% | Rs 39.5L | Rs 62.4L |
+| If close > 10 days ago | 6.49% | 1.02% | Rs 22.4L | 131 (+73%) | 9.80% | 3.84% | Rs 36.2L | Rs 58.6L |
+| **If within 5% of peak** | 6.61% | 1.06% | Rs 22.8L | 121 (+75%) | **11.32%** | **4.37%** | **Rs 42.7L** | **Rs 65.5L** |
+
+**System P&L by year** (Rs L):
+
+| Year | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Live | 3.6 | 25.0 | 11.6 | 6.0 | 6.9 |
+| Within 5% of peak | 3.0 | 35.0 | 15.7 | 7.3 | 4.5 |
+
+**Findings:**
+- Every version raises system P&L (+11–24%) and add-on quality.
+- The main book's core falls from 1.56% to about 1.05%: more of its profit
+  comes from the long runners, and long holds block budget slots.
+- 2022 and 2026 are lower. 2026 is understated because extended trades still
+  open at the data end aren't counted.

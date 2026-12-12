@@ -1,0 +1,112 @@
+Without a kill switch: losing streaks per stock (length: count): {1: 266, 2: 120, 3: 47, 4: 23, 5: 6, 6: 5, 7: 3}
+Next trade in a stock, by how many losses in a row came just before it:
+          n    avg    win
+prior                    
+0      1063   6.75  55.79
+1       432   5.02  52.78
+2       183   4.23  54.10
+3        75   4.65  50.67
+4        33  11.71  57.58
+5        24   2.27  54.17
+
+Rs 10L budget, 2022-07 -> 2026-12 (core = avg excl. best 5% of trades)
+                                                    n  stop_pct  lose_pct   avg  core   med  pnl_L    roc  switch_offs  fires_blocked  paper  off_at_end
+rule                                                                                                                                                    
+LIVE ratchet, no kill switch                     1810     40.55     45.30  6.03  1.56  3.65  21.82  53.78            0              0      0           0
+2 losses in a row -> off, back on: forever        912     38.38     43.09  6.83  2.10  4.75  12.47  58.50          114          12971      0         114
+2 losses in a row -> off, back on: 90 days       1761     40.55     45.83  5.96  1.31  3.23  21.00  52.88          243           3514      0          31
+2 losses in a row -> off, back on: 180 days      1671     42.07     47.28  5.23  0.72  2.64  17.48  47.32          239           5559      0          34
+2 losses in a row -> off, back on: 365 days      1428     41.53     46.71  6.02  1.14  3.28  17.20  53.84          200           8036      0          58
+2 losses in a row -> off, back on: paper winner  1778     39.65     44.66  6.21  1.59  3.71  22.08  55.21          224            362    362          24
+3 losses in a row -> off, back on: forever       1511     39.71     44.41  6.27  1.78  4.17  18.95  55.14           74           6905      0          74
+3 losses in a row -> off, back on: 90 days       1772     40.29     45.09  6.41  1.70  4.04  22.73  56.68           91           1357      0           7
+3 losses in a row -> off, back on: 180 days      1782     41.19     45.96  5.93  1.29  3.38  21.13  53.38           92           2097      0          14
+3 losses in a row -> off, back on: 365 days      1722     40.24     45.30  6.04  1.43  3.83  20.79  53.04           77           3235      0          21
+3 losses in a row -> off, back on: paper winner  1778     40.33     45.16  6.22  1.62  3.72  22.12  55.02           93            148    147          10
+4 losses in a row -> off, back on: forever       1756     40.55     45.62  5.80  1.36  3.81  20.38  51.70           38           3299      0          38
+4 losses in a row -> off, back on: 90 days       1801     40.14     45.20  6.03  1.50  3.68  21.71  53.87           41            620      0           7
+4 losses in a row -> off, back on: 180 days      1829     41.22     46.15  5.85  1.27  3.41  21.40  53.21           37            856      0           6
+4 losses in a row -> off, back on: 365 days      1811     40.97     46.16  5.90  1.25  3.56  21.39  53.45           39           1548      0          18
+4 losses in a row -> off, back on: paper winner  1791     40.76     45.56  5.96  1.36  3.56  21.34  52.91           39             67     67           2
+5 losses in a row -> off, back on: forever       1797     40.73     45.46  6.18  1.54  3.68  22.20  55.00           14            810      0          14
+5 losses in a row -> off, back on: 90 days       1824     40.57     45.18  6.11  1.66  4.09  22.29  55.14           13            139      0           2
+5 losses in a row -> off, back on: 180 days      1828     40.65     45.40  5.78  1.28  3.72  21.13  52.22           16            321      0           5
+5 losses in a row -> off, back on: 365 days      1810     40.77     45.41  5.99  1.47  3.64  21.69  53.66           14            359      0           8
+5 losses in a row -> off, back on: paper winner  1817     41.06     45.84  5.87  1.35  3.46  21.33  52.57           12             16     16           1
+
+By year: avg / core / P&L (Rs L) / losing %
+                                                 avg2022  avg2023  avg2024  avg2025  avg2026  core2022  core2023  core2024  core2025  core2026
+rule                                                                                                                                          
+LIVE ratchet, no kill switch                        1.84    15.29     5.65     1.87     5.20     -2.04      9.77      1.33     -1.61      0.84
+2 losses in a row -> off, back on: forever          1.97    15.82     6.90    -2.57     4.31     -1.71      9.97      2.52     -5.71      0.55
+2 losses in a row -> off, back on: 90 days          1.97    15.90     5.70     1.74     4.84     -1.71     10.20      1.20     -1.82      0.09
+2 losses in a row -> off, back on: 180 days         1.97    15.98     5.11     0.74     3.30     -1.71     10.14      0.83     -2.92     -0.99
+2 losses in a row -> off, back on: 365 days         1.97    15.65     5.67     1.69     5.03     -1.71      9.76      0.63     -2.52      0.28
+2 losses in a row -> off, back on: paper winner     2.08    15.69     5.95     2.45     4.70     -1.68      9.84      1.22     -1.20      0.29
+3 losses in a row -> off, back on: forever          1.97    15.66     5.52     1.52     4.87     -1.90     10.05      1.13     -2.00      0.90
+3 losses in a row -> off, back on: 90 days          1.97    16.32     6.28     1.89     5.32     -1.90     10.45      1.43     -1.72      0.78
+3 losses in a row -> off, back on: 180 days         1.97    15.79     5.97     1.52     4.67     -1.90     10.14      1.11     -2.01      0.21
+3 losses in a row -> off, back on: 365 days         1.97    15.68     5.36     1.81     5.17     -1.90     10.09      0.72     -1.70      0.67
+3 losses in a row -> off, back on: paper winner     1.97    15.38     6.27     2.07     4.98     -1.90      9.94      1.41     -1.41      0.48
+4 losses in a row -> off, back on: forever          1.84    15.89     5.58     1.16     4.32     -2.04     10.26      1.28     -1.92     -0.04
+4 losses in a row -> off, back on: 90 days          1.84    14.99     6.31     1.73     4.81     -2.04      9.43      1.49     -1.60      0.53
+4 losses in a row -> off, back on: 180 days         1.84    15.90     5.05     1.76     5.01     -2.04     10.24      0.36     -1.71      0.51
+4 losses in a row -> off, back on: 365 days         1.84    15.89     5.92     1.51     4.38     -2.04     10.26      1.05     -2.12      0.00
+4 losses in a row -> off, back on: paper winner     1.84    15.23     6.32     1.54     4.48     -2.04      9.63      1.50     -1.94      0.08
+5 losses in a row -> off, back on: forever          1.84    15.70     5.64     2.20     5.12     -2.04     10.19      0.96     -1.53      0.59
+5 losses in a row -> off, back on: 90 days          1.84    15.47     5.78     2.01     5.23     -2.04      9.99      1.50     -1.54      0.78
+5 losses in a row -> off, back on: 180 days         1.84    15.70     5.16     1.64     4.69     -2.04     10.19      0.84     -1.85      0.19
+5 losses in a row -> off, back on: 365 days         1.84    15.70     5.79     1.82     4.60     -2.04     10.19      1.22     -1.80      0.27
+5 losses in a row -> off, back on: paper winner     1.84    15.31     5.46     1.40     5.36     -2.04      9.77      1.12     -2.07      0.92
+                                                 pnl2022  pnl2023  pnl2024  pnl2025  pnl2026  lose2022  lose2023  lose2024  lose2025  lose2026
+rule                                                                                                                                          
+LIVE ratchet, no kill switch                        0.70    10.58     5.06     1.74     3.73     49.74     31.21     41.74     54.29     49.30
+2 losses in a row -> off, back on: forever          0.76     7.24     4.36    -0.52     0.63     48.44     32.75     39.56     64.71     46.58
+2 losses in a row -> off, back on: 90 days          0.76    10.17     5.08     1.56     3.44     48.44     30.63     42.15     54.46     51.83
+2 losses in a row -> off, back on: 180 days         0.76     9.30     4.50     0.59     2.33     48.44     30.58     43.41     57.47     53.82
+2 losses in a row -> off, back on: 365 days         0.76     7.48     4.93     0.82     3.21     48.44     32.64     43.91     57.20     52.04
+2 losses in a row -> off, back on: paper winner     0.80    10.45     5.27     2.24     3.32     48.70     29.43     42.44     51.54     50.71
+3 losses in a row -> off, back on: forever          0.75    10.18     4.61     1.01     2.39     49.21     29.54     44.60     54.22     46.75
+3 losses in a row -> off, back on: 90 days          0.75    11.03     5.48     1.72     3.74     49.21     30.77     42.20     54.07     48.58
+3 losses in a row -> off, back on: 180 days         0.75    10.33     5.30     1.41     3.33     49.21     30.58     43.24     53.78     51.54
+3 losses in a row -> off, back on: 365 days         0.75    10.22     4.75     1.51     3.56     49.21     29.45     44.02     53.11     50.29
+3 losses in a row -> off, back on: paper winner     0.75    10.49     5.43     1.89     3.56     49.21     30.21     41.80     51.97     52.66
+4 losses in a row -> off, back on: forever          0.70    10.80     4.92     1.04     2.92     49.74     30.29     42.86     53.36     52.07
+4 losses in a row -> off, back on: 90 days          0.70    10.46     5.50     1.62     3.43     49.74     30.95     42.89     52.45     50.00
+4 losses in a row -> off, back on: 180 days         0.70    10.75     4.63     1.69     3.64     49.74     30.47     44.10     53.44     51.79
+4 losses in a row -> off, back on: 365 days         0.70    10.80     5.32     1.43     3.14     49.74     30.29     43.21     53.70     53.07
+4 losses in a row -> off, back on: paper winner     0.70    10.54     5.50     1.44     3.16     49.74     30.92     42.53     53.32     51.14
+5 losses in a row -> off, back on: forever          0.70    10.77     5.16     2.03     3.54     49.74     30.32     42.58     52.83     52.17
+5 losses in a row -> off, back on: 90 days          0.70    10.64     5.28     1.90     3.77     49.74     30.52     41.58     52.97     51.11
+5 losses in a row -> off, back on: 180 days         0.70    10.77     4.70     1.56     3.40     49.74     30.32     42.32     52.84     51.52
+5 losses in a row -> off, back on: 365 days         0.70    10.77     5.26     1.70     3.27     49.74     30.32     42.29     53.75     50.70
+5 losses in a row -> off, back on: paper winner     0.70    10.56     4.90     1.33     3.83     49.74     31.30     42.98     54.53     49.86
+
+Walk-forward (each year pick the kill-switch setting, or none, best on trades closed before it):
+
+-- by tr_avg --
+                                               picked  t_avg  t_core  t_pnl  b_avg  b_core  b_pnl
+year                                                                                             
+2023                     LIVE ratchet, no kill switch  15.29    9.77  10.58  15.29    9.77  10.58
+2024  2 losses in a row -> off, back on: paper winner   5.95    1.22   5.27   5.65    1.33   5.06
+2025       3 losses in a row -> off, back on: 90 days   1.89   -1.72   1.72   1.87   -1.61   1.74
+2026       2 losses in a row -> off, back on: forever   4.31    0.55   0.63   5.20    0.84   3.73
+   picked: avg 6.86 core 2.46 P&L 18.20L | no switch: avg 7.00 core 2.59 P&L 21.12L
+
+-- by tr_core --
+                                               picked  t_avg  t_core  t_pnl  b_avg  b_core  b_pnl
+year                                                                                             
+2023                     LIVE ratchet, no kill switch  15.29    9.77  10.58  15.29    9.77  10.58
+2024  3 losses in a row -> off, back on: paper winner   6.27    1.41   5.43   5.65    1.33   5.06
+2025       3 losses in a row -> off, back on: 90 days   1.89   -1.72   1.72   1.87   -1.61   1.74
+2026       2 losses in a row -> off, back on: forever   4.31    0.55   0.63   5.20    0.84   3.73
+   picked: avg 6.94 core 2.50 P&L 18.36L | no switch: avg 7.00 core 2.59 P&L 21.12L
+
+-- by tr_pnl --
+                                               picked  t_avg  t_core  t_pnl  b_avg  b_core  b_pnl
+year                                                                                             
+2023                     LIVE ratchet, no kill switch  15.29    9.77  10.58  15.29    9.77  10.58
+2024  2 losses in a row -> off, back on: paper winner   5.95    1.22   5.27   5.65    1.33   5.06
+2025       3 losses in a row -> off, back on: 90 days   1.89   -1.72   1.72   1.87   -1.61   1.74
+2026       3 losses in a row -> off, back on: 90 days   5.32    0.78   3.74   5.20    0.84   3.73
+   picked: avg 7.11 core 2.51 P&L 21.31L | no switch: avg 7.00 core 2.59 P&L 21.12L

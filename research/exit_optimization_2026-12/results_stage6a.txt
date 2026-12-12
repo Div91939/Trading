@@ -1,0 +1,71 @@
+18419 fires, ratchet exit, no budget. Stop-outs 42.7% (avg -12.16%), avg net 6.37%
+
+by signal x universe: stop-out % / avg net % / n
+                  stop_pct    avg      n
+universe signal                         
+combined MOM         42.67  13.70    150
+         REV         44.11   5.18   1469
+smallcap MOM         39.00  10.01   1441
+         REBOUND     43.45   6.80  10096
+         REV         41.97   4.66   5263
+
+by year: {2022: {'stop_pct': 40.76, 'avg': 2.44}, 2023: {'stop_pct': 30.82, 'avg': 15.28}, 2024: {'stop_pct': 40.21, 'avg': 6.59}, 2025: {'stop_pct': 49.79, 'avg': 1.62}, 2026: {'stop_pct': 46.16, 'avg': 7.29}}
+
+=== STOP-OUT % by quintile (Q1 low .. Q5 high), all years ===
+              Q1     Q2     Q3     Q4     Q5
+atr        40.96  41.37  43.52  43.46  44.33
+ret5       42.45  41.69  41.90  44.00  43.59
+ret20      44.16  40.45  42.30  43.78  42.94
+ret60      38.08  44.06  44.91  43.62  42.97
+vs_ma20    42.97  41.91  41.76  47.10  39.90
+vs_ma50    42.26  40.96  44.34  44.65  41.42
+vs_ma200   39.71  44.41  41.98  42.64  44.90
+of_52wh    40.64  43.32  43.99  45.22  40.47
+lc20       42.24  43.43  43.66  41.56  42.75
+day_ret    40.50  42.94  44.85  43.95  41.40
+close_loc  42.24  43.51  43.55  43.57  40.77
+vol_x      45.44  44.15  42.28  41.24  40.51
+mkt20      39.96  43.57  45.75  44.90  39.47
+mkt_vs50   39.06  42.54  47.49  47.10  37.46
+
+=== AVG NET % by quintile (Q1 low .. Q5 high), all years ===
+             Q1    Q2    Q3    Q4    Q5
+atr        5.39  6.85  7.32  6.46  5.82
+ret5       4.94  5.47  6.73  6.81  7.88
+ret20      5.27  6.77  5.85  6.09  7.85
+ret60      7.40  5.59  5.39  5.46  7.98
+vs_ma20    4.88  5.59  6.54  6.20  8.62
+vs_ma50    5.86  6.35  5.14  5.83  8.65
+vs_ma200   7.25  3.84  6.35  6.73  7.66
+of_52wh    6.93  3.62  6.17  5.63  9.48
+lc20       7.60  7.09  4.60  7.61  4.94
+day_ret    6.79  5.65  5.24  5.77  8.38
+close_loc  6.04  5.86  5.73  6.07  8.14
+vol_x      5.26  5.61  6.21  7.32  7.45
+mkt20      7.12  5.34  3.89  6.23  9.25
+mkt_vs50   7.73  5.88  2.97  5.30  9.96
+
+lc20 (lower-circuit days in last 20) groups: {0: {'stop': 42.4, 'avg': 6.54, 'n': 17625}, 1: {'stop': 41.8, 'avg': 5.63, 'n': 491}, 2: {'stop': 68.9, 'avg': -4.78, 'n': 148}, 3: {'stop': 52.9, 'avg': -0.88, 'n': 155}}
+
+=== Year stability: stop-out % top tercile minus bottom tercile, per year ===
+           2022  2023  2024  2025  2026
+atr         2.1   9.5   1.9  -1.5   4.6
+ret5       14.7   5.3   4.2  -0.8   0.1
+ret20      12.6  -4.4  13.9 -11.5  14.3
+ret60      10.8  -3.5  15.6  19.7   3.1
+vs_ma20    16.2  -2.3   9.5  -9.7  10.0
+vs_ma50     9.8  -4.5  16.1  -0.5   7.7
+vs_ma200   19.3  -4.3  15.2  18.8   3.9
+of_52wh    10.1 -10.6  11.0  19.1  -0.1
+lc20       11.3   9.4  -2.9  -3.2  -2.7
+day_ret     4.6   0.1   0.6   3.5   3.0
+close_loc   2.1   0.3  -2.3   0.5   1.1
+vol_x       0.0  -4.0 -12.4   1.4  -3.2
+mkt20      29.9 -27.6  26.1 -10.3  25.8
+mkt_vs50   32.2 -22.3  27.4  -2.8  16.1
+
+=== Walk-forward skip rules (chosen on trades closed before the test year; skip 10-40% of fires) ===
+  2023: skip if vs_ma200 above 31.23       -> kept 1463/2771: avg 16.05% (all 15.28%), stop-outs 29.5% (all 30.8%), skipped avg 14.42%
+  2024: skip if vs_ma200 below 11.39       -> kept 4034/5608: avg 6.41% (all 6.59%), stop-outs 43.1% (all 40.2%), skipped avg 7.05%
+  2025: skip if vol_x below 0.67           -> kept 3502/5218: avg 1.44% (all 1.62%), stop-outs 50.0% (all 49.8%), skipped avg 1.98%
+  2026: skip if mkt20 below -2.24          -> kept 2025/3659: avg 1.98% (all 7.29%), stop-outs 54.8% (all 46.2%), skipped avg 13.88%

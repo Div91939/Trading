@@ -1,0 +1,26 @@
+MAIN BOOK (Rs 10L budget): n, avg %, core % (excl. best 5%), win %, avg hold (trading days), P&L Rs L, trades held past day 60 and their avg %, longest hold
+                                                n   avg  core    win   hold  pnl_L  n_past60  avg_past60  max_days    roc
+rule                                                                                                                     
+LIVE: sell at day 60                         1810  6.03  1.56  54.70  28.24  21.82         1       80.14        62  53.78
+day 60: if always -> 10% trail               1681  6.84  1.12  54.19  30.65  23.00       199       64.03       181  56.24
+day 60: if close > 20-day avg -> 10% trail   1708  6.68  1.04  54.10  30.09  22.83       139       73.99       166  55.96
+day 60: if close > 10 days ago -> 10% trail  1726  6.49  1.02  54.98  29.87  22.42       131       73.18       192  54.79
+day 60: if within 5% of peak -> 10% trail    1721  6.61  1.06  54.27  29.89  22.77       121       75.15       180  55.76
+
+ADD-ON LADDER (from +20%, every +5%, Rs 15L pot) and SYSTEM TOTAL (Rs L)
+                                              a_n  a_avg  a_core  a_pnl_L  total_L
+rule                                                                              
+LIVE: sell at day 60                         2202   7.09    3.17    31.23    53.04
+day 60: if always -> 10% trail               1849  10.28    3.77    38.01    61.01
+day 60: if close > 20-day avg -> 10% trail   1876  10.53    4.26    39.52    62.35
+day 60: if close > 10 days ago -> 10% trail  1845   9.80    3.84    36.15    58.57
+day 60: if within 5% of peak -> 10% trail    1886  11.32    4.37    42.68    65.45
+
+By year: system total P&L (Rs L) / main-book core %
+                                             tot2022  tot2023  tot2024  tot2025  tot2026  core2022  core2023  core2024  core2025  core2026
+rule                                                                                                                                      
+LIVE: sell at day 60                            3.60    25.01    11.60     5.98     6.86     -2.04      9.77      1.33     -1.61      0.84
+day 60: if always -> 10% trail                  1.76    33.99    14.21     7.01     4.04     -1.62     11.63      1.33     -2.16     -0.62
+day 60: if close > 20-day avg -> 10% trail      2.90    34.62    11.62     6.84     6.37     -1.99     11.00      1.20     -2.56     -0.09
+day 60: if close > 10 days ago -> 10% trail     2.90    33.66     7.11    10.26     4.65     -1.99     11.05      0.39     -1.92     -0.26
+day 60: if within 5% of peak -> 10% trail       2.98    35.02    15.68     7.27     4.50     -1.95     10.94      1.18     -2.13     -0.70

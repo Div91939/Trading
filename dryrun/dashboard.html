@@ -162,12 +162,14 @@ const pctClass = (n) => (n === null || n === undefined) ? '' : (n >= 0 ? 'good' 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const EXIT_STYLE = {
+  long_trail: ['10% trail (big winner)', 'success'],
   trail_stop: ['Trailing stop', 'success'],
   profit_lock: ['Profit lock', 'success'],
   time_exit: ['Time limit', 'failure_2'],
   day30_time: ['30-day timeout', 'failure_2'],
   hard_stop_10pct: ['Stop loss', 'failure_1'],
   backstop_20pct: ['Backstop −20%', 'failure_1'],
+  split_cutoff: ['Closed before split (data)', 'failure_2'],
 };
 function signalPill(sig){
   const cls = sig === 'REV' ? 'rev' : sig === 'MOM' ? 'mom' : 'rebound';
@@ -509,8 +511,49 @@ function renderDeals(block){
   </div>`;
 }
 
+function renderAddons(block){
+  const A = block.addons;
+  if (!A || !DATA.addon_rule) return '';
+  const s = A.summary;
+  const isTotal = s.skipped_pot_full !== null && s.skipped_pot_full !== undefined;
+  const cards = [
+    ['Add-ons closed / open', `${s.closed} / ${s.open}`, ''],
+    ['In add-ons now', fmtRs(s.in_use_now_rs), '', isTotal ? `of a ${fmtRs(s.pot_rs)} pot (shared by both universes)` : 'this universe\'s share of the shared pot'],
+    ['Add-on realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
+    ['Add-on unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
+    ['Avg / median per add-on', fmtPct(s.avg_return_pct)+' / '+fmtPct(s.median_return_pct), pctClass(s.avg_return_pct)],
+    ['Avg without best 5%', fmtPct(s.avg_ex_top5_pct), pctClass(s.avg_ex_top5_pct), 'is it profitable without the big winners?'],
+    ['Add-on win rate', s.win_rate_pct === null ? '—' : s.win_rate_pct.toFixed(1)+'%', ''],
+    ['Main book + add-ons, total P&L', fmtRs(s.combined_total_pnl_rs), pctClass(s.combined_total_pnl_rs), 'realized + unrealized'],
+  ];
+  if (isTotal) cards.push(['Add-ons skipped', String(s.skipped_pot_full), '', 'pot full at the time']);
+  const rows = A.deals.slice().reverse();
+  return `
+  <div class="panel">
+    <h2>Add-on book <span class="tag">separate pot, outside the main budget</span></h2>
+    <p class="note">${esc(DATA.addon_rule)}.</p>
+    <div class="cards">${cards.map(([label,val,cls,sub2])=>`
+      <div class="card"><div class="label">${label}</div><div class="value ${cls||''}">${val}</div>${sub2?`<div class="sub2">${sub2}</div>`:''}</div>`).join('')}</div>
+    ${s.by_level.length ? `<div class="tablewrap"><table>
+      <thead><tr><th>Added at</th><th>Closed add-ons</th><th>Avg net</th><th>Profitable</th></tr></thead>
+      <tbody>${s.by_level.map(x=>`<tr><td>+${x.level_pct}%</td><td>${x.n}</td><td class="${pctClass(x.avg_pct)}">${fmtPct(x.avg_pct)}</td><td>${x.win_pct}%</td></tr>`).join('')}</tbody>
+    </table></div>` : ''}
+    ${rows.length ? `<div class="tablewrap" style="max-height:420px; overflow:auto; margin-top:10px"><table>
+      <thead><tr><th>Stock</th><th>Signal</th><th>First entry</th><th>Added at</th><th>Bought</th><th>Status</th><th>Sold / marked</th><th>Net return</th><th>P&amp;L</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr>
+        <td>${esc(r.stock)}</td><td>${signalPill(r.signal)}</td>
+        <td>${r.parent_entry_date} @ ${Number(r.parent_entry_price).toFixed(2)}</td>
+        <td>+${r.level_pct}%</td><td>${r.buy_date} @ ${Number(r.buy_price).toFixed(2)}</td>
+        <td>${r.status === 'open' ? '<span class="status-badge open">Open</span>' : statusBadge(r)}</td>
+        <td>${r.status === 'open' ? r.mark_date : r.exit_date}</td>
+        <td class="${pctClass(r.return_pct)}">${fmtPct(r.return_pct)}</td>
+        <td class="${pctClass(r.pnl)}">${fmtRs(r.pnl)}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<p class="note">No add-ons yet.</p>'}
+  </div>`;
+}
+
 function renderOverview(block){
-  return renderTopCards(block) + renderBuckets(block) + renderBenchmarks(block) + renderBaseline(block)
+  return renderTopCards(block) + renderBuckets(block) + renderAddons(block) + renderBenchmarks(block) + renderBaseline(block)
        + renderEquityAndBaseline(block) + renderMonthlyCharts(block)
        + renderSignalBreakdown(block) + renderDistributions(block.deals);
 }

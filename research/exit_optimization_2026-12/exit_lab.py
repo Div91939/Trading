@@ -40,6 +40,10 @@ class Exit:
     cuts: tuple = ()                     # ((day, min %), ...): at that day's close, exit if close gain < min %
     flat: tuple = None                   # (day, min peak %): at that day's close, exit if the best intraday
                                          #   gain so far never reached min % (dead money)
+    extend: tuple = None                 # (trail %, condition): at an ARMED trade's time limit, if the condition
+                                         #   holds, don't sell: switch to a trail of trail % below the highest
+                                         #   close, no time limit. condition: "always", "ma20" (close > 20-day avg),
+                                         #   "up10" (close > close 10 days earlier), "near_peak" (within 5% of peak)
     lock_intraday: bool = False          # breakeven/floor as a resting broker stop order (intraday), not on close
     tighten: tuple = None                # (peak gain %, trail spec): once the peak reaches that gain, switch trail
 
@@ -85,6 +89,7 @@ def sim(s, e, P):
     armed, peak, pending = False, entry, None
     hi_max, tightened = entry, False
     lock = -np.inf
+    extended = False
     k = 0
     while True:
         k += 1
@@ -154,6 +159,15 @@ def sim(s, e, P):
             if locked:
                 pending = "stale"; continue
             return j, c[j], "stale"
+        if extended:
+            continue
+        if k >= (P.hold_armed if (armed and P.hold_armed) else P.hold) and armed and P.extend:
+            cond = P.extend[1]
+            ok = (cond == "always" or (cond == "ma20" and not np.isnan(s["ma20"][j]) and c[j] > s["ma20"][j])
+                  or (cond == "up10" and c[j] > c[j - 10]) or (cond == "near_peak" and c[j] >= peak * 0.95))
+            if ok:
+                extended, pts, tw = True, False, P.extend[0] / 100
+                continue
         if k >= (P.hold_armed if (armed and P.hold_armed) else P.hold):
             if locked:
                 pending = "time"; continue
@@ -188,18 +202,26 @@ def trade(s, e, P, size):
 _ORDER = {"MOM": 0, "REV": 1, "REBOUND": 2}
 
 
-def book(stocks, exits, start="2022-07-01", cap=None, size=20000.0):
+def book(stocks, exits, start="2022-07-01", cap=None, size=20000.0, skip=None, cooldown=None, kill=None):
     """Shared book walked date by date, same rules as D.run_book (MOM-first
     priority, Combined first, then name; one position per stock; a stock is
     free again the day after its exit). `exits` = one Exit, or a dict
-    signal -> Exit for per-signal exits. cap = max open positions (None = no cap)."""
+    signal -> Exit for per-signal exits. cap = max open positions (None = no cap).
+    skip(s, i, sig) -> True drops that fire (entry filter).
+    cooldown = calendar days a stock is barred after a LOSING exit (None = off).
+    kill = (n, mode, days): after n LOSING trades in a row a stock is switched
+      off (from that loser's exit date). mode "forever"; "days" = back on after
+      `days` calendar days; "shadow" = its fires are paper-traded while off and
+      it is back on after a paper trade WINS (from that paper trade's exit).
+      A streak resets on any winning trade. T.attrs carries kill statistics."""
     by_date = defaultdict(list)
     for s in stocks:
         i0 = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(start))))
         for i in range(max(252, i0), len(s["c"])):
             if s["fired"][i] is not None:
                 by_date[s["dates"][i]].append((s, i, s["fired"][i]))
-    out, busy, active = [], {}, []
+    out, busy, active, last_loss = [], {}, [], {}
+    streak, off_since, enable_at, kstats = defaultdict(int), {}, {}, dict(switch_offs=0, fires_blocked=0, paper_trades=0)
     for d in sorted(by_date):
         active = [x for x in active if x is None or x > d]
         cands = [x for x in by_date[d]
@@ -207,6 +229,29 @@ def book(stocks, exits, start="2022-07-01", cap=None, size=20000.0):
                          (busy[(x[0]["universe"], x[0]["name"])] is None or busy[(x[0]["universe"], x[0]["name"])] >= d))]
         cands.sort(key=lambda x: (_ORDER[x[2]], x[0]["universe"] != "combined", x[0]["name"]))
         for s, i, sig in cands:
+            if skip is not None and skip(s, i, sig):
+                continue
+            key = (s["universe"], s["name"])
+            if kill is not None and key in off_since:
+                kn, kmode, kdays = kill
+                if kmode == "days" and (pd.Timestamp(d) - off_since[key]).days > kdays:
+                    del off_since[key]; streak[key] = 0
+                elif kmode == "shadow" and key in enable_at and pd.Timestamp(d) > enable_at[key]:
+                    del off_since[key]; del enable_at[key]; streak[key] = 0
+                else:
+                    kstats["fires_blocked"] += 1
+                    if kmode == "shadow" and key not in enable_at and not D._locked_up(s["o"], s["h"], s["l"], s["c"], i):
+                        P = exits[sig] if isinstance(exits, dict) else exits
+                        r = trade(s, i, P, size)
+                        kstats["paper_trades"] += 1
+                        busy[key] = s["dates"][r["exit_bar"]] if r is not None else None
+                        if r is not None and r["ret"] > 0:
+                            enable_at[key] = pd.Timestamp(busy[key])
+                    continue
+            if cooldown is not None:
+                ll = last_loss.get((s["universe"], s["name"]))
+                if ll is not None and (pd.Timestamp(d) - ll).days <= cooldown:
+                    continue
             if cap is not None and len(active) >= cap:
                 continue
             if D._locked_up(s["o"], s["h"], s["l"], s["c"], i):
@@ -219,11 +264,19 @@ def book(stocks, exits, start="2022-07-01", cap=None, size=20000.0):
                 continue
             xd = s["dates"][r["exit_bar"]]
             busy[key] = xd; active.append(xd)
+            if r["ret"] <= 0:
+                last_loss[key] = pd.Timestamp(xd)
+                streak[key] += 1
+                if kill is not None and streak[key] >= kill[0]:
+                    off_since[key] = pd.Timestamp(xd); kstats["switch_offs"] += 1
+            else:
+                streak[key] = 0
             out.append(dict(universe=s["universe"], stock=s["name"], signal=sig,
                             entry_date=pd.Timestamp(d), exit_date=pd.Timestamp(xd), **r))
     T = pd.DataFrame(out)
     if len(T):
         T["year"] = T.entry_date.dt.year
+    T.attrs.update(kstats, off_at_end=len(off_since))
     return T
 
 
