@@ -24,12 +24,18 @@ Two strategies, both regime-gated:
     - >= 90% of the 250-day high (not a deep-drawdown bounce)
     - ATR% >= 4.5 (real volatility, not a flat grind)
     - Day-2 opening gap >= 0.5% (continuation, not a slow crawl)
+    (ATR/gap filters removed 2026-09-08, restored 2026-12-12.)
     Backtest (n=632/4yr pooled across a broader universe): 89.4% target /
     9.8% stop / 0.8% timeout, avg +4.04%, median +3.66%, win 76.4%, avg hold
     12.1 bars. Fixed thresholds, not per-stock tuned.
     → EXIT: next local high >= entry+5% (order=1: high[k] > both neighbours),
       sell at the CLOSE one bar after confirmation. 25% hard stop as
       backstop, 120-bar cap. Manual — this scanner alerts entries only.
+
+  SURGE signal (ported from Smallcap.py, added 2026-12-12):
+    - 5-day return >= 20%, and close >= 85% of the 52-week high
+    - Runs on every stock regardless of its Signals config
+    → Hold 30 days, 25% stop loss
 
   Each stock's "Signals" config field controls which signal(s) actually run
   for it (REV / MOM / BOTH) — set per-stock from a ground-truth recall audit
@@ -537,6 +543,14 @@ def compute_indicators(df):
     rmax250 = pd.Series(close).rolling(250, min_periods=60).max().values
     pct_of_250high = np.where(rmax250 > 0, close / rmax250 * 100, np.nan)
 
+    # ── SURGE inputs (see check_surge): k-day return, and position vs the
+    #    true 52-week HIGH (uses highs, not closes) ───────────────────────
+    surge_ret = np.full(n, np.nan)
+    if n > SURGE_DAYS:
+        surge_ret[SURGE_DAYS:] = (close[SURGE_DAYS:] - close[:-SURGE_DAYS]) / close[:-SURGE_DAYS] * 100
+    hi52 = pd.Series(high).rolling(252, min_periods=120).max().values
+    pct_of_52whigh = np.where(hi52 > 0, close / hi52 * 100, np.nan)
+
     # ── extra fields needed only by REBOUND (everything above this line is
     #    unchanged from the original file) ──────────────────────────────────
     ret1 = np.full(n, np.nan); ret1[1:] = (close[1:]-close[:-1])/close[:-1]*100
@@ -585,6 +599,7 @@ def compute_indicators(df):
         bb_width=bb_width, pctB=pctB, vol_z=vol_z, consec_down=consec_down,
         clspos=clspos, gap=gap, stoch_k=stoch_k,
         pct_of_250high=pct_of_250high,
+        surge_ret=surge_ret, pct_of_52whigh=pct_of_52whigh,
     )
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -649,13 +664,13 @@ def check_rev(ind, i, cfg=None):
 
 MOM_DAYPCT  = 3.0    # each of 2 consecutive days must be >= this (%)
 MOM_NEAR250 = 90.0   # must be >= this % of the 250-day high
-# NOTE: ATR and gap filters REMOVED on request (2026-09-08) -- not
-# re-validated with only these two conditions. The original 4-filter
-# version (streak + position + ATR>=4.5 + gap>=0.5) was walk-forward
-# tested at n=517/4yr, +4.70% 30d-hold avg, 68.7% win, most consistent
-# win-rate across years. This 2-filter version fires more often and has
-# NOT been re-tested for quality at that frequency -- treat with caution
-# until walk-forward numbers exist for this exact configuration.
+MOM_ATR     = 4.5    # ATR% floor
+MOM_GAP     = 0.5    # day-2 opening gap vs prior close, minimum (%)
+# NOTE: ATR and gap filters were removed 2026-09-08 and RESTORED 2026-12-12.
+# Path/exit research (2026-12) found the 2-filter version hurt Combined MOM
+# performance; the 4-filter version (streak + position + ATR>=4.5 +
+# gap>=0.5) is the walk-forward validated one: n=517/4yr, +4.70% 30d-hold
+# avg, 68.7% win, most consistent win-rate across years.
 # NOTE: no cooloff — MOM fires on every bar the condition is true.
 
 def check_mom(ind, i, cfg=None):
@@ -665,9 +680,9 @@ def check_mom(ind, i, cfg=None):
     for call-site compatibility but unused.
 
     Two consecutive daily gains >= MOM_DAYPCT% each, kept only if the stock
-    is near its 250-day high. ATR and gap filters REMOVED (2026-09-08) --
-    NOT re-validated at this looser configuration; the numbers below apply
-    to the original 4-filter version only.
+    is near its 250-day high, volatile enough (ATR%) and gapping up on
+    day 2. ATR and gap filters were removed 2026-09-08 and restored
+    2026-12-12; the numbers below are for this 4-filter version.
 
     Research thread: a run of consecutive +X% days is monotonically
     predictive of the next 30 days -- 1 day: +4.35% avg / 54.1% win, 2 days:
@@ -677,11 +692,8 @@ def check_mom(ind, i, cfg=None):
     the 2-day streak:
       raw 2-day streak                              n=1380/4yr +5.55% 30d-hold  54.9% win
       + near250>=90, atr>=4.5, gap>=0.5 (4% trigger) n= 313/4yr +8.70% 30d-hold  60.4% win
-      SAME filters, 3% trigger                       n= 517/4yr +4.70% 30d-hold  68.7% win,
+      SAME filters, 3% trigger (CURRENT)             n= 517/4yr +4.70% 30d-hold  68.7% win,
                                                       most consistent win-rate across years
-      streak + position ONLY (current, no ATR/gap)   NOT WALK-FORWARD TESTED -- fires
-                                                      more often than either row above;
-                                                      quality at this frequency is unknown
     EXIT (validated separately, on the 4-filter version -- order=1
     local-maximum target, decidable live): next local high >= entry+5%,
     confirmed when high[k] > both neighbours (order=1), sold at the CLOSE
@@ -689,8 +701,7 @@ def check_mom(ind, i, cfg=None):
     neither hits first.
       Backtest (4-filter set, 3% trigger, order=1, exit+1 bar): n=632/4yr,
       89.4% target / 9.8% stop / 0.8% timeout, avg +4.04%, median +3.66%,
-      win 76.4%, avg hold 12.1 bars. Does NOT apply to the current 2-filter
-      version.
+      win 76.4%, avg hold 12.1 bars.
     NOTE: this scanner only ALERTS entries, same as REV -- it does not
     manage the exit live. The exit rule above is what the backtest numbers
     assume; apply it manually or extend the scanner with an open-position
@@ -698,12 +709,37 @@ def check_mom(ind, i, cfg=None):
     """
     if i < 1:
         return False
-    keys = ("ret1", "pct_of_250high")
+    keys = ("ret1", "pct_of_250high", "atr_pct", "gap")
     if any(np.isnan(ind[k][i]) for k in keys) or np.isnan(ind["ret1"][i - 1]):
         return False
     return (ind["ret1"][i]            >= MOM_DAYPCT and
             ind["ret1"][i - 1]        >= MOM_DAYPCT and
-            ind["pct_of_250high"][i]  >= MOM_NEAR250)
+            ind["pct_of_250high"][i]  >= MOM_NEAR250 and
+            ind["atr_pct"][i]         >= MOM_ATR and
+            ind["gap"][i]             >= MOM_GAP)
+
+
+# ── SURGE thresholds (ported from Smallcap.py, re-tuned for this universe) ──
+# Same rule shape as Smallcap's SURGE: a sharp k-day thrust, kept only when
+# the stock trades near its true 52-week high (highs, not closes). Smallcap
+# uses (4d, 15%, 85%); October research on THIS universe
+# (exit_standard_results_2026-10.md) picked (5d, 20%, 85%) as the config that
+# clears both the win-rate and return bars with no market-regime gate.
+SURGE_DAYS    = 5      # lookback (trading days) for the move
+SURGE_PCT     = 20.0   # minimum % move over that window
+SURGE_NEAR52  = 85.0   # must be >= this % of its 52-week high
+# NOTE: no cooloff — SURGE fires on every bar the condition is true.
+
+def check_surge(ind, i, cfg=None):
+    """SURGE -- a sharp multi-day thrust, but ONLY near the 52-week high.
+    Runs on every stock regardless of the per-stock Signals config (like
+    REBOUND). `cfg` accepted for call-site compatibility but unused.
+    EXIT: 30-day hold, 25% hard stop (same as REV)."""
+    for k in ("surge_ret", "pct_of_52whigh"):
+        if np.isnan(ind[k][i]):
+            return False
+    return (ind["surge_ret"][i]      >= SURGE_PCT and
+            ind["pct_of_52whigh"][i] >= SURGE_NEAR52)
 
 
 def rebound_probability(ind, i):
@@ -752,17 +788,23 @@ SIGNAL_DESCRIPTIONS = {
     "MOM": (
         "MOMENTUM ENTRY (2-day streak — redefined)\n"
         "  Two consecutive days each up >= {MOM_DAYPCT}%, only kept near the\n"
-        "  250-day high. ATR and gap filters removed 2026-09-08 -- NOT\n"
-        "  re-validated at this looser configuration; fires more often,\n"
-        "  quality unknown.\n"
-        "  Conditions: 2 consecutive days >= {MOM_DAYPCT}%  |  >= {MOM_NEAR250}% of 250d high\n"
-        "  Prior 4-filter backtest (streak+position+ATR+gap): n=632/4yr,\n"
-        "  89.4% target / 9.8% stop / 0.8% timeout, avg +4.04%, median\n"
-        "  +3.66%, win 76.4%, avg hold 12.1 bars. These numbers do NOT apply\n"
-        "  to the current 2-filter version.\n"
+        "  250-day high, in a volatile name, with a day-2 gap up.\n"
+        "  Conditions: 2 consecutive days >= {MOM_DAYPCT}%  |  >= {MOM_NEAR250}% of 250d high  |  "
+        "ATR >= {MOM_ATR}%  |  day-2 gap >= {MOM_GAP}%\n"
+        "  Backtest (4-filter set): n=632/4yr, 89.4% target / 9.8% stop /\n"
+        "  0.8% timeout, avg +4.04%, median +3.66%, win 76.4%, avg hold\n"
+        "  12.1 bars.\n"
         "  EXIT (manual — this scanner alerts entries only): next local high\n"
         "  >= entry+5% (order=1: high[k] > both neighbours), sell at the CLOSE\n"
         "  one bar after confirmation. 25% hard stop as backstop, 120-bar cap."
+    ),
+    "SURGE": (
+        "SURGE ENTRY (sharp thrust near the 52-week high)\n"
+        "  A {SURGE_DAYS}-day move of >= {SURGE_PCT}% while trading at >= {SURGE_NEAR52}%\n"
+        "  of the 52-week high. Same rule as Smallcap.py's SURGE, with\n"
+        "  thresholds re-tuned for this universe (October 2026 research).\n"
+        "  Runs on every stock regardless of its Signals config.\n"
+        "  EXIT: 30-day hold, 25% hard stop (same as REV)."
     ),
     "REBOUND": (
         "REBOUND (fitted logistic score) -- GATED OFF BY DEFAULT\n"
@@ -781,8 +823,9 @@ SIGNAL_DESCRIPTIONS = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 def build_plot(ind, company_name, ticker, date_label, regime, lookback=120,
-               rev_fires=None, mom_fires=None, rebound_fires=None):
-    """rev_fires / mom_fires / rebound_fires: optional lists of bar indices
+               rev_fires=None, mom_fires=None, rebound_fires=None,
+               surge_fires=None):
+    """rev_fires / mom_fires / rebound_fires / surge_fires: optional lists of bar indices
     (absolute, into ind arrays) where each signal fired historically — marked
     on the chart so the email shows past triggers within the visible window,
     not just today's."""
@@ -849,6 +892,12 @@ def build_plot(ind, company_name, ticker, date_label, regime, lookback=120,
             ax1.scatter(mf, [ind["low"][i] - marker_off for i in mf],
                         marker="^", s=80, color="#3498db", edgecolor="black",
                         lw=0.7, zorder=5, label="MOM trigger")
+    if surge_fires:
+        sf = [i for i in surge_fires if start <= i < n]
+        if sf:
+            ax1.scatter(sf, [ind["high"][i] + marker_off for i in sf],
+                        marker="v", s=80, color="#e67e22", edgecolor="black",
+                        lw=0.7, zorder=5, label="SURGE trigger")
     if rebound_fires:
         bf = [i for i in rebound_fires if start <= i < n]
         if bf:
@@ -913,7 +962,7 @@ def save_log(log):
 # ─────────────────────────────────────────────────────────────────────────────
 # 7. DAY-1 FOLLOW-UP
 # ─────────────────────────────────────────────────────────────────────────────
-# When REV or MOM fires on a stock, an entry is recorded here. On the very
+# When REV, MOM, SURGE or REBOUND fires on a stock, an entry is recorded here. On the very
 # next run (one bar later, so weekends/holidays are skipped automatically —
 # this is bar-index math against that stock's own series, not a calendar
 # date), a STANDALONE email goes out showing price change since the fire
@@ -979,6 +1028,9 @@ def process_followups(pending, resolved, stock_name, cfg, ind, i, meta, regime):
             elif sig == "MOM":
                 still_holds = check_mom(ind, i, cfg)
                 fire_kwargs = dict(mom_fires=[e["fire_bar"]])
+            elif sig == "SURGE":
+                still_holds = check_surge(ind, i, cfg)
+                fire_kwargs = dict(surge_fires=[e["fire_bar"]])
             else:  # REBOUND
                 still_holds = check_rebound(ind, i)[0]
                 fire_kwargs = dict(rebound_fires=[e["fire_bar"]])
@@ -1122,6 +1174,10 @@ def main():
         if signals_to_run in ("MOM", "BOTH"):
             mom_fired = check_mom(ind, i, cfg)
 
+        # ── SURGE — runs on every stock regardless of the Signals config;
+        # no cooloff, fires on every bar the condition is true ─────────────
+        surge_fired = check_surge(ind, i, cfg)
+
         # ── REBOUND — runs on every stock regardless of the Signals config
         # (it is independent of REV/MOM). Returns (False, nan) unconditionally
         # while REBOUND_ENABLED is False, so this is inert until that flag
@@ -1149,8 +1205,11 @@ def main():
             print(f"  MOM: day-1 {ind['ret1'][i-1]:+.2f}%  day-2 {ind['ret1'][i]:+.2f}%  |  "
                   f"% of 250d high: {ind['pct_of_250high'][i]:.1f}%  |  "
                   f"ATR: {ind['atr_pct'][i]:.2f}%  |  gap: {ind['gap'][i]:+.2f}%")
+        print(f"  SURGE: {SURGE_DAYS}d {ind['surge_ret'][i]:+.2f}%  |  "
+              f"% of 52w high: {ind['pct_of_52whigh'][i]:.1f}%")
         print(f"  Vol ratio : {ind['vol_ratio'][i]:.2f}x  |  ADX: {ind['adx'][i]:.1f}  |  DI+: {ind['di_plus'][i]:.1f}  DI-: {ind['di_minus'][i]:.1f}")
         print(f"  REV fired : {'YES' if rev_fired else 'no'}  |  MOM fired: {'YES' if mom_fired else 'no'}  |  "
+              f"SURGE fired: {'YES' if surge_fired else 'no'}  |  "
               f"REBOUND: {'YES' if rebound_fired else ('off' if not REBOUND_ENABLED else 'no')}"
               + (f" (p={rebound_p:.2f})" if not np.isnan(rebound_p) else ""))
 
@@ -1168,15 +1227,19 @@ def main():
         if mom_fired and not _already_pending("MOM"):
             pending.append(dict(stock=stock_name, signal="MOM", fire_bar=i,
                                 fire_date=today_label, entry_close=float(ind["close"][i])))
+        if surge_fired and not _already_pending("SURGE"):
+            pending.append(dict(stock=stock_name, signal="SURGE", fire_bar=i,
+                                fire_date=today_label, entry_close=float(ind["close"][i])))
         if rebound_fired and not _already_pending("REBOUND"):
             pending.append(dict(stock=stock_name, signal="REBOUND", fire_bar=i,
                                 fire_date=today_label, entry_close=float(ind["close"][i])))
 
-        if not rev_fired and not mom_fired and not rebound_fired:
+        if not rev_fired and not mom_fired and not surge_fired and not rebound_fired:
             continue
 
         # ── Build email section ───────────────────────────────────────────
         kinds = [k for k, on in (("REV", rev_fired), ("MOM", mom_fired),
+                                 ("SURGE", surge_fired),
                                  ("REBOUND", rebound_fired)) if on]
         # ── Alert body: deliberately four fields only. Everything else was
         # noise to read every morning; the diagnostics live in the chart.
@@ -1207,11 +1270,12 @@ def main():
             hist_rev = [k for k in range(len(ind["close"])) if check_rev(ind, k, cfg)]
         if signals_cfg in ("MOM", "BOTH"):
             hist_mom = [k for k in range(len(ind["close"])) if check_mom(ind, k, cfg)]
+        hist_surge = [k for k in range(len(ind["close"])) if check_surge(ind, k, cfg)]
         hist_rebound = ([k for k in range(len(ind["close"])) if check_rebound(ind, k)[0]]
                         if REBOUND_ENABLED else [])
         png = build_plot(ind, meta["company"], meta["ticker"], meta["date"], regime,
                           rev_fires=hist_rev, mom_fires=hist_mom,
-                          rebound_fires=hist_rebound)
+                          rebound_fires=hist_rebound, surge_fires=hist_surge)
         plot_attachments.append((f"{stock_name}_{today_label}.png", png))
 
     # ── Save state ────────────────────────────────────────────────────────
@@ -1244,8 +1308,9 @@ def main():
         f"drop-C {'ON' if grading.GRADE_DROP_C else 'off'}"
         + (f"  |  suppressed {len(graded_dropped)} C-grade fire(s): {', '.join(graded_dropped)}"
            if graded_dropped else "  |  none suppressed") + "\n"
-        f"Strategy: REV (mean reversion) + MOM (2-day momentum streak, manual exit)\n"
-        f"REV hold: 30 days, 25% stop. MOM exit: see SIGNAL_DESCRIPTIONS.\n"
+        f"Strategy: REV (mean reversion) + MOM (2-day momentum streak, manual exit)"
+        f" + SURGE (sharp thrust near 52w high)\n"
+        f"REV/SURGE hold: 30 days, 25% stop. MOM exit: see SIGNAL_DESCRIPTIONS.\n"
         f"Stocks scanned: {len(STOCKS)}\n"
         + (f"REBOUND: gated OFF on this universe (see constants block) -- "
            f"validated and live on Smallcap.py instead\n" if not REBOUND_ENABLED
