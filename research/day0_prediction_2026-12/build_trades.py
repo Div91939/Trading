@@ -17,6 +17,9 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trades.pkl")
 # The engine now models all of those (research/live_realism_2026-12/); switch
 # them off here so this study reproduces exactly (5,517 trades, +2.87% avg).
 D.GAP_AWARE_STOPS, D.CIRCUIT_LOCKS, D.CHARGES_ON = False, False, False
+D.SPLIT_QUARANTINE = False   # added to the engine after this study ran
+D.COMBINED_REBOUND = True                     # engine default changed after this study ran
+D.TRAIL_MODE, D.TRAIL_PCT = "fixed", 2.0      # engine default changed after this study ran
 closed, _, _, _, _, _ = D.run_all(start_date="1990-01-01", max_open=None)
 T = pd.DataFrame(closed)
 T["entry_date"] = pd.to_datetime(T["entry_date"]); T["exit_date"] = pd.to_datetime(T["exit_date"])

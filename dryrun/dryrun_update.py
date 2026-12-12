@@ -17,11 +17,17 @@ CSVs being correct, same as the live scanners themselves.
 
 Scope: REV, MOM, REBOUND only (matches the research this dry run is built on
 -- SURGE/A1/A5/SPRED are intentionally excluded here; see the note in
-daily_signals.yml). Combined REBOUND is tracked even though
-Combined.py's own REBOUND_ENABLED flag is False in production (REBOUND isn't
-actually live-alerting on Combined) -- this dry run includes it anyway,
-consistent with how it was researched and validated all session. Flagged in
-the dashboard footer, not hidden.
+daily_signals.yml). Combined REBOUND is NOT taken (since Dec 2026), matching
+production's REBOUND_ENABLED = False: in 2026 it did worse than random entry
+days (see research/exit_and_benchmark_2026-12/). COMBINED_REBOUND switches it
+back on for research that reproduces older studies.
+
+ALLOCATION (Dec 2026): Rs 20k per trade, at most Rs 5 lakh open at once
+(25 slots); fires that don't fit are skipped, MOM first, then REV, then
+REBOUND. Success exit: +7% arms a trail of 1.5x the stock's ATR% (min 2%).
+Each closed trade also carries two fair benchmarks: the same rupees in the
+universe's equal-weight index for the same days (alpha), and the same exit
+rule from random entry days in the same stock (the signal's timing edge).
 
 Dashboard v2 additions (Dec 2026): per-universe (Combined / Smallcap / Total)
 blocks now carry open-position stock names, time-weighted average capital
@@ -70,6 +76,7 @@ import os
 import sys
 import json
 import datetime
+import zlib
 import statistics
 from collections import defaultdict
 
@@ -82,7 +89,7 @@ sys.path.insert(0, REPO)
 import Combined as C
 import Smallcap as S
 
-TRADE_SIZE = 10000.0
+TRADE_SIZE = 20000.0
 START_DATE = pd.Timestamp("2026-12-11")   # fixed go-live date -- do not change on re-runs
 # Second dashboard view: the same realistic book as if it had gone live on
 # 1 Jan 2026 (a backtest from that date, re-derived every run like the main one).
@@ -106,8 +113,11 @@ ENTRY_MODE = "close"
 # MAX_OPEN_POSITIONS -- ONE shared book across Combined + Smallcap (one
 #   brokerage account). When more fires arrive than free slots, the excess
 #   is skipped (counted on the dashboard), ranked by PRIORITY. None = no cap.
-MAX_OPEN_POSITIONS = None        # no cap (user's choice, Dec 2026); e.g. 40 to cap the book
-PRIORITY = "signal"              # see _rank(); chosen in research/live_realism_2026-12/
+# Capital budget (user's spec, Dec 2026): at most Rs 5 lakh in open positions
+# at any time, Rs 20k per trade -> 25 slots. Fires that don't fit are skipped.
+MAX_CAPITAL_RS = 500000
+MAX_OPEN_POSITIONS = int(MAX_CAPITAL_RS // TRADE_SIZE)
+PRIORITY = "mom_first"           # MOM > REV > REBOUND, then Combined first, then name
 #
 # Fills -- stops are not magic:
 #   * a stop (hard or trailing) that the stock GAPS THROUGH fills at that
@@ -131,6 +141,33 @@ STAMP_RATE = 0.00015             # 0.015% on buy only
 GST_RATE = 0.18                  # on brokerage + exchange + SEBI fees
 DP_CHARGE_PER_SELL = 15.93       # Rs per scrip per sell day (incl. GST)
 MAX_HOLD = 30
+# Success exit: ARM_PCT arms the trail; the trail then sits TRAIL_PCT below
+# the running peak (TRAIL_MODE "fixed"), or TRAIL_ATR_MULT x the stock's ATR%
+# on the entry day (TRAIL_MODE "atr", floored at TRAIL_PCT). See
+# research/exit_and_benchmark_2026-12/.
+# Default since Dec 2026: 1.5x ATR trail, min 2% (beat the fixed 2% trail in
+# 2022, 2023, 2024 and the 2026 holdout; ~+37% P&L, better P&L per rupee-day).
+ARM_PCT = 7.0
+TRAIL_MODE = "atr"
+TRAIL_PCT = 2.0                  # fixed trail, and the floor of the ATR trail
+TRAIL_ATR_MULT = 1.5
+#
+# Combined REBOUND is OFF, matching production (Combined.py REBOUND_ENABLED =
+# False): in 2026 it did worse than random entries (-1.29% vs +0.84%/trade).
+# Research scripts that reproduce older studies switch it back on.
+COMBINED_REBOUND = False
+#
+# Split artifacts: the price CSVs are appended daily and are NOT back-adjusted
+# when a stock splits, so a split shows up as a fake one-day crash. Until the
+# data is fixed, such stocks are quarantined: no fires from shortly before the
+# artifact to a year after it (252-day indicators stay distorted that long),
+# and they are dropped from the buy-and-hold basket of any view the artifact
+# falls inside. Detected = a one-day close move beyond these limits on a bar
+# that is NOT circuit-locked (real locked crashes like INDOTHAI are kept).
+SPLIT_QUARANTINE = True
+SPLIT_DROP, SPLIT_JUMP = 0.60, 1.80
+SPLIT_AFTER_BARS = 252
+ARTIFACTS = []          # filled by collect_*(): dicts for the dashboard
 
 EXIT_LABEL = {
     "trail_stop": "success",
@@ -157,13 +194,14 @@ def _locked_up(o, h, l, c, j):
     return CIRCUIT_LOCKS and j > 0 and h[j] == l[j] and c[j] > c[j - 1]
 
 
-def simulate_live(o, h, l, c, dates, entry_idx, entry_price):
+def simulate_live(o, h, l, c, dates, entry_idx, entry_price, trail_pct=None):
     """User's exit rule: +7% arms a 2% trailing stop, else -10% hard stop,
     else 30-trading-day timeout -- with realistic fills (gap-through stops
     fill at the open; lower-circuit-locked days can't sell). Walks as far as
     data allows; if it can't resolve yet, returns the live open-position
     state instead."""
     n = len(c)
+    keep = 1 - (TRAIL_PCT if trail_pct is None else trail_pct) / 100
     armed, peak = False, entry_price
     stop_level = entry_price * 0.90
     pending = None                      # exit triggered but blocked by a circuit lock
@@ -192,18 +230,22 @@ def simulate_live(o, h, l, c, dates, entry_idx, entry_price):
                         exit_reason=reason,
                         circuit_delayed=False)
         if not armed:
-            if h[j] >= entry_price * 1.07:
+            if h[j] >= entry_price * (1 + ARM_PCT / 100):
                 armed, peak = True, h[j]
-                stop_level = peak * 0.98
+                stop_level = peak * keep
         elif h[j] > peak:
             peak = h[j]
-            stop_level = peak * 0.98
+            stop_level = peak * keep
         if k >= MAX_HOLD:
             if locked:
                 pending = "day30_time"
                 continue
             return dict(status="closed", exit_day=k, exit_date=dates[j], exit_price=c[j],
                         exit_reason="day30_time", circuit_delayed=False)
+
+
+def _dt(v):
+    return pd.Timestamp(v).strftime("%Y-%m-%d")
 
 
 def _load_csv(path):
@@ -214,15 +256,28 @@ def _load_csv(path):
 
 
 def _stock(universe, name, df, fired):
-    return dict(universe=universe, name=name, dates=df["Date"].values,
-                o=df["Open"].values.astype(float), h=df["High"].values.astype(float),
-                l=df["Low"].values.astype(float), c=df["Close"].values.astype(float),
-                fired=fired)
+    o, h, l, c = (df[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
+    pc = np.r_[np.nan, c[:-1]]
+    tr = np.nanmax(np.vstack([h - l, np.abs(h - pc), np.abs(l - pc)]), axis=0)
+    atr_pct = pd.Series(tr).rolling(14).mean().values / c * 100
+    # quarantine split artifacts (see SPLIT_* settings)
+    ratio = c / pc
+    bad = (np.where(((ratio < SPLIT_DROP) | (ratio > SPLIT_JUMP)) & (h != l))[0]
+           if SPLIT_QUARANTINE else [])
+    for j in bad:
+        ARTIFACTS.append(dict(universe=universe, stock=name, date=_dt(df["Date"].iloc[j]),
+                              ratio=round(float(pc[j] / c[j]), 2)))
+        for i in range(max(0, j - MAX_HOLD - 10), min(len(c), j + SPLIT_AFTER_BARS + 1)):
+            fired[i] = None
+    return dict(universe=universe, name=name, dates=df["Date"].values, o=o, h=h, l=l, c=c,
+                atr_pct=atr_pct, fired=fired,
+                artifact_dates=[pd.Timestamp(df["Date"].iloc[j]) for j in bad])
 
 
 def collect_combined():
     """Per-bar fired signal for every Combined stock (REV / MOM / REBOUND,
     first match wins). Position-independent: the book decides what's taken."""
+    ARTIFACTS[:] = [a for a in ARTIFACTS if a["universe"] != "combined"]
     stocks, stock_series = [], {}
     for name, cfg in C.STOCKS.items():
         path = os.path.join(REPO, cfg["csv_path"])
@@ -241,7 +296,7 @@ def collect_combined():
                 fired[i] = "REV"
             elif allow_mom and C.check_mom(ind, i):
                 fired[i] = "MOM"
-            else:
+            elif COMBINED_REBOUND:
                 reb, _p = C.check_rebound(ind, i)
                 # Combined.py's own REBOUND_ENABLED gate returns False always --
                 # bypass it here on purpose, see module docstring.
@@ -258,6 +313,7 @@ def collect_combined():
 
 
 def collect_smallcap():
+    ARTIFACTS[:] = [a for a in ARTIFACTS if a["universe"] != "smallcap"]
     stocks, stock_series = [], {}
     for name, cfg in S.load_universe().items():
         if name in S.EXCLUDE:
@@ -291,7 +347,10 @@ _SIG_RANK = {"REV": 0, "MOM": 1, "REBOUND": 2}
 
 def _rank(cands, priority):
     """Order same-day candidates when the book can't take them all."""
-    if priority == "signal":            # REV > MOM > REBOUND, Combined first, then name
+    if priority == "mom_first":         # MOM > REV > REBOUND, Combined first, then name
+        order = {"MOM": 0, "REV": 1, "REBOUND": 2}
+        key = lambda x: (order[x["signal"]], x["universe"] != "combined", x["name"])
+    elif priority == "signal":          # REV > MOM > REBOUND, Combined first, then name
         key = lambda x: (_SIG_RANK[x["signal"]], x["universe"] != "combined", x["name"])
     elif priority == "combined_first":
         key = lambda x: (x["universe"] != "combined", _SIG_RANK[x["signal"]], x["name"])
@@ -352,7 +411,11 @@ def run_book(stocks, start_date=None, max_open="default", priority=None, entry_m
             if not entry_price > 0:
                 continue
             entry_date = pd.Timestamp(s["dates"][entry_idx])
-            res = simulate_live(s["o"], s["h"], s["l"], s["c"], s["dates"], entry_idx, entry_price)
+            trail = TRAIL_PCT
+            if TRAIL_MODE == "atr" and not np.isnan(s["atr_pct"][i]):
+                trail = max(TRAIL_PCT, TRAIL_ATR_MULT * s["atr_pct"][i])
+            res = simulate_live(s["o"], s["h"], s["l"], s["c"], s["dates"], entry_idx, entry_price,
+                                trail_pct=trail)
             key = (s["universe"], s["name"])
             if res["status"] == "closed":
                 gross_pct = (res["exit_price"] / entry_price - 1) * 100
@@ -389,10 +452,6 @@ def run_all(start_date=None, **kw):
     s_stocks, s_series = collect_smallcap()
     closed, openp, pending, skipped = run_book(c_stocks + s_stocks, start_date=start_date, **kw)
     return closed, openp, pending, skipped, c_series, s_series
-
-
-def _dt(v):
-    return pd.Timestamp(v).strftime("%Y-%m-%d")
 
 
 def _native(v):
@@ -642,12 +701,85 @@ def build_block(closed, openp, stock_series, start_date, end_date, pending=(), s
         baseline=baseline_basket(stock_series, start_date, end_date),
         signal_breakdown=signal_breakdown(closed),
         skipped=records(skipped, ["fire_date"]),
+        benchmarks=benchmark_summary(closed),
     )
+
+
+_IDX_CACHE = {}
+
+
+def _universe_index(stocks, universe):
+    """Equal-weight index of a universe (split-quarantined stocks left out)."""
+    key = (id(stocks), universe)
+    if key not in _IDX_CACHE:
+        tainted = {a["stock"] for a in ARTIFACTS if a["universe"] == universe}
+        px = pd.DataFrame({s["name"]: pd.Series(s["c"], index=pd.DatetimeIndex(s["dates"]))
+                           for s in stocks if s["universe"] == universe and s["name"] not in tainted})
+        px = px[~px.index.duplicated()].sort_index()
+        _IDX_CACHE[key] = (1 + px.pct_change(fill_method=None).mean(axis=1).fillna(0)).cumprod()
+    return _IDX_CACHE[key]
+
+
+def _random_entry_net(stock, start_date, seed_key, draws=20):
+    """Avg net % of the SAME exit rule from random entry days in this stock
+    within the view's period -- what the stock + exit rule give with no
+    signal timing. Seeded per trade so the number is stable run to run."""
+    dates = stock["dates"]
+    lo = int(np.searchsorted(dates, np.datetime64(pd.Timestamp(start_date))))
+    hi = len(stock["c"]) - MAX_HOLD - 2
+    if hi - lo < 5:
+        return None
+    rng = np.random.default_rng(zlib.crc32(seed_key.encode()))
+    vals = []
+    for i in rng.choice(np.arange(lo, hi), size=min(draws, hi - lo), replace=False):
+        trail = TRAIL_PCT
+        if TRAIL_MODE == "atr" and not np.isnan(stock["atr_pct"][i]):
+            trail = max(TRAIL_PCT, TRAIL_ATR_MULT * stock["atr_pct"][i])
+        e = stock["c"][i]
+        res = simulate_live(stock["o"], stock["h"], stock["l"], stock["c"], dates, i, e, trail_pct=trail)
+        if res["status"] == "closed":
+            sv = TRADE_SIZE * res["exit_price"] / e
+            vals.append((sv - TRADE_SIZE - charges_rs(TRADE_SIZE, sv)) / TRADE_SIZE * 100)
+    return float(np.mean(vals)) if vals else None
+
+
+def add_benchmarks(closed, stocks, start_date):
+    """Per closed trade: matched-index net % (same rupees in the universe
+    index for the same days, same charges), alpha, and random-entry net %."""
+    by = {(s["universe"], s["name"]): s for s in stocks}
+    for t in closed:
+        idx = _universe_index(stocks, t["universe"])
+        ir = (idx.asof(t["exit_date"]) / idx.asof(t["entry_date"]) - 1) * 100
+        t["index_net_pct"] = ir - (t["gross_ret_pct"] - t["ret_pct"])
+        t["alpha_pct"] = t["ret_pct"] - t["index_net_pct"]
+        t["random_entry_pct"] = _random_entry_net(by[(t["universe"], t["stock"])], start_date,
+                                                  f'{t["universe"]}|{t["stock"]}|{_dt(t["entry_date"])}')
+
+
+def benchmark_summary(closed):
+    def agg(rows):
+        if not rows:
+            return None
+        rnd = [r["random_entry_pct"] for r in rows if r.get("random_entry_pct") is not None]
+        strat = float(np.mean([r["ret_pct"] for r in rows]))
+        return dict(n=len(rows), strategy_avg_pct=round(strat, 2),
+                    index_avg_pct=round(float(np.mean([r["index_net_pct"] for r in rows])), 2),
+                    alpha_avg_pct=round(float(np.mean([r["alpha_pct"] for r in rows])), 2),
+                    alpha_hit_pct=round(float(np.mean([r["alpha_pct"] > 0 for r in rows])) * 100, 1),
+                    random_avg_pct=(round(float(np.mean(rnd)), 2) if rnd else None),
+                    signal_edge_pct=(round(strat - float(np.mean(rnd)), 2) if rnd else None))
+    out = dict(all=agg(closed), by_signal=[])
+    for sig in ("MOM", "REV", "REBOUND"):
+        a = agg([t for t in closed if t["signal"] == sig])
+        if a:
+            out["by_signal"].append(dict(signal=sig, **a))
+    return out
 
 
 def build_view(stocks, c_series, s_series, start_date):
     """Everything the dashboard shows, for a book that started on start_date."""
     closed, openp, pending, skipped = run_book(stocks, start_date=start_date)
+    add_benchmarks(closed, stocks, start_date)
     pick = lambda rows, u: [r for r in rows if r["universe"] == u]
     c_closed, c_open, s_closed, s_open = (pick(closed, "combined"), pick(openp, "combined"),
                                           pick(closed, "smallcap"), pick(openp, "smallcap"))
@@ -659,16 +791,24 @@ def build_view(stocks, c_series, s_series, start_date):
                 all_dates.append(pd.Timestamp(dates[-1]))
     end_date = max(all_dates) if all_dates else pd.Timestamp.utcnow().normalize()
 
+    # buy-and-hold basket: leave out stocks whose split artifact falls inside this view
+    tainted = {(a["universe"], a["stock"]) for a in ARTIFACTS if pd.Timestamp(a["date"]) >= pd.Timestamp(start_date)}
+    c_series = {k: v for k, v in c_series.items() if ("combined", k) not in tainted}
+    s_series = {k: v for k, v in s_series.items() if ("smallcap", k) not in tainted}
     total_series = {f"C:{k}": v for k, v in c_series.items()}
     total_series.update({f"S:{k}": v for k, v in s_series.items()})
 
     return {
+        "data_exclusions": [dict(a, baseline_dropped=(a["universe"], a["stock"]) in tainted) for a in ARTIFACTS],
         "generated_at": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
         "start_date": pd.Timestamp(start_date).strftime("%Y-%m-%d"),
         "data_as_of": end_date.strftime("%Y-%m-%d"),
         "trade_size": TRADE_SIZE,
         "realism": dict(entry_mode=ENTRY_MODE, max_open_positions=MAX_OPEN_POSITIONS,
-                        priority=PRIORITY, gap_aware_stops=True, circuit_locks=True,
+                        max_capital_rs=MAX_CAPITAL_RS, priority=PRIORITY,
+                        exit=(f"+{ARM_PCT:g}% arms a trail of {TRAIL_ATR_MULT:g}x ATR (min {TRAIL_PCT:g}%)"
+                              if TRAIL_MODE == "atr" else f"+{ARM_PCT:g}% arms a {TRAIL_PCT:g}% trail"),
+                        combined_rebound=COMBINED_REBOUND, gap_aware_stops=True, circuit_locks=True,
                         charges="delivery: STT 0.1% each side, stamp 0.015% buy, NSE txn + SEBI + GST, "
                                 f"DP Rs{DP_CHARGE_PER_SELL}/sell, brokerage Rs{BROKERAGE_PER_ORDER:g}/order"),
         "combined": build_block(c_closed, c_open, c_series, start_date, end_date,

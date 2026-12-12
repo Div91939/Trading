@@ -132,15 +132,16 @@
   <footer>
     Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
     REV + MOM + REBOUND only, exactly Combined.py / Smallcap.py's live thresholds ·
-    Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False) ·
+    <span id="footReb"></span> ·
     Entered the same day a signal fires, at that day's own close (live plan: scan ~15:15 IST, order before 15:30) · Rs <span id="footSize"></span>/trade, no sizing, one open position per stock at a time ·
     one shared book across both universes, <span id="footCap"></span> ·
-    exit rule: +7% arms a 2% trailing stop (floor ≈ +4.86%) · −10% hard stop · 30-trading-day timeout ·
+    exit rule: <span id="footExit"></span> · −10% hard stop · 30-trading-day timeout ·
     Baseline = equal-weighted buy-and-hold of every stock in that universe, anchored at the first close
     on/after the start date · capital-deployed and CAGR use a calendar-day position count, an approximation,
     not an exact daily ledger · realistic fills: stops the stock gaps through fill at the open, a stock locked at its
     lower circuit can't be sold (and at its upper circuit can't be bought) · P&amp;L is net of delivery charges
     (STT, stamp, exchange/SEBI fees, GST, DP charge) · still a simulation — no broker, no intraday slippage modelled.
+    <span id="footExcl"></span>
   </footer>
 </div>
 
@@ -188,7 +189,7 @@ function renderTopCards(block){
     ['Win rate', s.trades_closed ? s.win_rate_pct.toFixed(1)+'%' : '—', pctClass(s.win_rate_pct-50)],
     ['Charges paid', fmtRs(s.charges_paid_rs), '', 'already deducted from P&L · gross realized ' + fmtRs(s.gross_realized_pnl_rs)],
     ['Fires skipped', String((s.n_skipped_book_full ?? 0) + (s.n_skipped_upper_circuit ?? 0)), '',
-      (DATA.realism && DATA.realism.max_open_positions ? s.n_skipped_book_full + ' book full (cap ' + DATA.realism.max_open_positions + ')' : 'no position cap')
+      (DATA.realism && DATA.realism.max_open_positions ? s.n_skipped_book_full + ' over budget (' + fmtRs(DATA.realism.max_capital_rs || DATA.realism.max_open_positions * DATA.trade_size) + ' max open)' : 'no position cap')
       + ' · ' + (s.n_skipped_upper_circuit ?? 0) + ' unbuyable (locked at upper circuit)'
       + (s.n_exit_blocked_now ? ' · ' + s.n_exit_blocked_now + ' exit(s) stuck at lower circuit' : '')],
   ];
@@ -237,6 +238,39 @@ function renderBaseline(block){
       <div class="bc-col"><div class="who">Buy &amp; hold — CAGR</div><div class="num ${pctClass(baseCagr)}">${fmtPct(baseCagr,1)}</div></div>
     </div>
     <div class="verdict ${verdict}">${verdictText}</div>
+  </div>`;
+}
+
+function renderBenchmarks(block){
+  const b = block.benchmarks;
+  if (!b || !b.all) return `<div class="panel"><h2>Fair benchmarks</h2><p class="note">No closed trades yet.</p></div>`;
+  const a = b.all;
+  const v = (n) => n === null || n === undefined ? '—' : fmtPct(n);
+  let verdict = 'flat', text = 'Too few trades to judge yet.';
+  if (a.n >= 20) {
+    if (a.alpha_avg_pct > 0.25 && (a.signal_edge_pct ?? 1) > 0.25) { verdict = 'good'; text = `Real edge: each trade beat the index over the same days by ${fmtPct(a.alpha_avg_pct)} on average, and the signal's timing beat random entry days by ${v(a.signal_edge_pct)}.`; }
+    else if (a.alpha_avg_pct < -0.25) { verdict = 'bad'; text = `No edge: trades did ${fmtPct(a.alpha_avg_pct)} per trade versus simply holding the index for the same days.`; }
+    else { verdict = 'flat'; text = `Little or no edge so far: ${fmtPct(a.alpha_avg_pct)} per trade vs the index, ${v(a.signal_edge_pct)} vs random entry days.`; }
+  }
+  const rows = b.by_signal.map(r => `<tr><td>${signalPill(r.signal)}</td><td>${r.n}</td><td class="${pctClass(r.strategy_avg_pct)}">${fmtPct(r.strategy_avg_pct)}</td>
+      <td>${fmtPct(r.index_avg_pct)}</td><td class="${pctClass(r.alpha_avg_pct)}">${fmtPct(r.alpha_avg_pct)}</td><td>${r.alpha_hit_pct}%</td>
+      <td>${v(r.random_avg_pct)}</td><td class="${pctClass(r.signal_edge_pct)}">${v(r.signal_edge_pct)}</td></tr>`).join('');
+  return `
+  <div class="panel">
+    <h2>Fair benchmarks <span class="tag">per closed trade, net of the same charges</span></h2>
+    <div class="baseline-compare">
+      <div class="bc-col"><div class="who">Strategy — avg per trade</div><div class="num ${pctClass(a.strategy_avg_pct)}">${fmtPct(a.strategy_avg_pct)}</div></div>
+      <div class="bc-col"><div class="who">Index, same days</div><div class="num ${pctClass(a.index_avg_pct)}">${fmtPct(a.index_avg_pct)}</div></div>
+      <div class="bc-col"><div class="who">Alpha per trade</div><div class="num ${pctClass(a.alpha_avg_pct)}">${fmtPct(a.alpha_avg_pct)}</div></div>
+      <div class="bc-col"><div class="who">Edge vs random entry</div><div class="num ${pctClass(a.signal_edge_pct)}">${v(a.signal_edge_pct)}</div></div>
+    </div>
+    <div class="verdict ${verdict}">${text}</div>
+    <div class="tablewrap" style="margin-top:12px"><table>
+      <thead><tr><th>Signal</th><th>Trades</th><th>Strategy</th><th>Index, same days</th><th>Alpha</th><th>Beat index</th><th>Random entry</th><th>Timing edge</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p class="note">Index = this universe's equal-weight basket, held for exactly each trade's days. Random entry = the same stock and
+      exit rule from random days in this period (20 draws per trade) — what the stock list and exit rule give with no signal timing.
+      Fairer than full-period buy-and-hold below, which is always fully invested and rides a few multi-baggers.</p>
   </div>`;
 }
 
@@ -453,7 +487,7 @@ function renderDeals(block){
 }
 
 function renderOverview(block){
-  return renderTopCards(block) + renderBuckets(block) + renderBaseline(block)
+  return renderTopCards(block) + renderBuckets(block) + renderBenchmarks(block) + renderBaseline(block)
        + renderEquityAndBaseline(block) + renderMonthlyCharts(block)
        + renderSignalBreakdown(block) + renderDistributions(block.deals);
 }
@@ -510,13 +544,26 @@ function applyView(view){
   document.getElementById('asof').textContent =
     `${what}. Data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. `
     + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every REV/MOM/REBOUND fire taken`
-    + (r.max_open_positions ? ` up to a ${r.max_open_positions}-position cap` : ' (no position cap)')
+    + (r.max_open_positions ? ` while at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} is open (${r.max_open_positions} slots; extra fires skipped, MOM first)` : ' (no position cap)')
     + `, entered ${r.entry_mode === 'next_open' ? "at the next day's open" : "at the fire day's close"}, net of charges.`;
   document.getElementById('footStart').textContent = DATA.start_date;
   document.getElementById('footSize').textContent = DATA.trade_size.toLocaleString('en-IN');
+  const order = r.priority === 'mom_first' ? 'MOM > REV > REBOUND' : 'REV > MOM > REBOUND';
   document.getElementById('footCap').textContent = r.max_open_positions
-    ? `capped at ${r.max_open_positions} open positions (fires beyond it skipped, REV > MOM > REBOUND, Combined first)`
+    ? `at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} open at once = ${r.max_open_positions} slots (fires beyond it skipped, ${order}, Combined first)`
     : 'no cap on open positions';
+  document.getElementById('footExit').textContent = r.exit || '+7% arms a 2% trailing stop';
+  document.getElementById('footReb').textContent = r.combined_rebound === false
+    ? 'Combined REBOUND not taken (switched off in the live scanner too, REBOUND_ENABLED = False)'
+    : "Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False)";
+  const ex = DATA.data_exclusions || [];
+  document.getElementById('footExcl').textContent = ex.length
+    ? '· Data excluded — unadjusted stock splits in the price files (a split shows as a fake crash): '
+      + ex.map(a => `${a.stock} (${a.universe}, ${a.date}, ÷${a.ratio})`).join(', ')
+      + '. Their signals are ignored from ~40 bars before to a year after the split'
+      + (ex.some(a => a.baseline_dropped) ? '; dropped from this view\'s buy-and-hold basket: '
+          + ex.filter(a => a.baseline_dropped).map(a => a.stock).join(', ') : '') + '.'
+    : '';
   document.querySelectorAll('#viewToggle button').forEach(b => {
     const on = b.getAttribute('data-view') === view;
     b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
