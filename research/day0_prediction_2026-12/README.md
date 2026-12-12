@@ -132,6 +132,8 @@ A simple 3-feature score, split into thirds with cut-offs from prior years
 ## Reproduce
 
 Run from anywhere; `build_trades.py` switches to the repo root itself.
+This study used the original frictionless dry-run model, so `build_trades.py` switches the
+engine's realism off (added later in `research/live_realism_2026-12/`) and reproduces exactly.
 Needs `requirements.txt` plus `scikit-learn`.
 
 ```

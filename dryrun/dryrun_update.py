@@ -54,6 +54,17 @@ day's close) -- acceptable for this paper/dry-run bookkeeping tool, but
 worth knowing about if these numbers are ever compared against a
 stricter backtest. Exit checking still starts the following bar, so
 "exit as soon as either condition is detected" is unaffected by this.
+
+LIVE REALISM (Dec 2026, step 1 of going live -- see the settings block below
+and research/live_realism_2026-12/). The book is now ONE shared account
+across Combined + Smallcap, walked date by date, so a capital cap
+(MAX_OPEN_POSITIONS) can be enforced: fires beyond it are skipped and
+counted. Fills are realistic: stops the stock gaps through fill at the open,
+lower-circuit-locked days can't sell, upper-circuit-locked entry bars can't
+buy, and every trade pays Indian delivery charges (ret_pct / pnl_rs are NET;
+gross_ret_pct and charges_rs are kept alongside). Still stateless: the whole
+book is re-derived from START_DATE every run. With every realism switch off
+and no cap, this engine reproduces the old per-stock one exactly.
 """
 import os
 import sys
@@ -71,9 +82,55 @@ sys.path.insert(0, REPO)
 import Combined as C
 import Smallcap as S
 
-TRADE_SIZE = 20000.0
+TRADE_SIZE = 10000.0
 START_DATE = pd.Timestamp("2026-12-11")   # fixed go-live date -- do not change on re-runs
+# Second dashboard view: the same realistic book as if it had gone live on
+# 1 Jan 2026 (a backtest from that date, re-derived every run like the main one).
+YTD_START_DATE = pd.Timestamp("2026-01-01")
 OUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard_data.js")
+
+# ── Live-realism settings (Dec 2026, "step 1" of going live) ───────────────
+# Each of these closes a gap between this paper book and what a real broker
+# account would actually have done. Measured on the full 2022-2026 history,
+# the original frictionless model overstated avg return per trade by ~40-55%
+# (see research/live_realism_2026-12/).
+#
+# ENTRY_MODE
+#   "close"     -- fill at the fire day's close. Live equivalent: run the scan
+#                  ~15:15 IST on near-close prices and place limit orders
+#                  before 15:30 (the plan for going live).
+#   "next_open" -- fill at the next bar's open (the AMO / place-it-tomorrow
+#                  fallback). A fire on the newest bar waits as "pending".
+ENTRY_MODE = "close"
+#
+# MAX_OPEN_POSITIONS -- ONE shared book across Combined + Smallcap (one
+#   brokerage account). When more fires arrive than free slots, the excess
+#   is skipped (counted on the dashboard), ranked by PRIORITY. None = no cap.
+MAX_OPEN_POSITIONS = None        # no cap (user's choice, Dec 2026); e.g. 40 to cap the book
+PRIORITY = "signal"              # see _rank(); chosen in research/live_realism_2026-12/
+#
+# Fills -- stops are not magic:
+#   * a stop (hard or trailing) that the stock GAPS THROUGH fills at that
+#     day's open, not at the stop price;
+#   * a stock LOCKED AT ITS LOWER CIRCUIT all day (high == low, closing down)
+#     cannot be sold -- the exit waits for the first unlocked bar's open;
+#   * a stock LOCKED AT ITS UPPER CIRCUIT on the entry bar cannot be bought
+#     -- the fire is skipped.
+# (Switches exist so research can measure each effect; keep them all True.)
+GAP_AWARE_STOPS = True
+CIRCUIT_LOCKS = True
+CHARGES_ON = True
+#
+# Charges -- Indian equity DELIVERY (CNC) trade, approx. discount-broker
+# schedule as of Dec 2026 (NSE rates; BSE-only names cost slightly more):
+BROKERAGE_PER_ORDER = 0.0        # Rs, most discount brokers charge 0 on delivery
+STT_RATE = 0.001                 # 0.1% on buy AND sell value
+EXCH_TXN_RATE = 0.0000297        # NSE transaction charge, each side
+SEBI_FEE_RATE = 10 / 1e7         # Rs10 per crore, each side
+STAMP_RATE = 0.00015             # 0.015% on buy only
+GST_RATE = 0.18                  # on brokerage + exchange + SEBI fees
+DP_CHARGE_PER_SELL = 15.93       # Rs per scrip per sell day (incl. GST)
+MAX_HOLD = 30
 
 EXIT_LABEL = {
     "trail_stop": "success",
@@ -82,46 +139,71 @@ EXIT_LABEL = {
 }
 
 
-def simulate_live(high, low, close, dates, entry_idx, entry_price):
+def charges_rs(buy_value, sell_value):
+    """Round-trip charges in Rs for one delivery trade."""
+    if not CHARGES_ON:
+        return 0.0
+    fees = (EXCH_TXN_RATE + SEBI_FEE_RATE) * (buy_value + sell_value)
+    return (STT_RATE * (buy_value + sell_value) + STAMP_RATE * buy_value + fees
+            + 2 * BROKERAGE_PER_ORDER + GST_RATE * (fees + 2 * BROKERAGE_PER_ORDER)
+            + DP_CHARGE_PER_SELL)
+
+
+def _locked_down(o, h, l, c, j):
+    return CIRCUIT_LOCKS and j > 0 and h[j] == l[j] and c[j] < c[j - 1]
+
+
+def _locked_up(o, h, l, c, j):
+    return CIRCUIT_LOCKS and j > 0 and h[j] == l[j] and c[j] > c[j - 1]
+
+
+def simulate_live(o, h, l, c, dates, entry_idx, entry_price):
     """User's exit rule: +7% arms a 2% trailing stop, else -10% hard stop,
-    else 30-trading-day timeout. Walks as far as data allows; if it can't
-    resolve yet, returns the live open-position state instead."""
-    n = len(close)
-    trailing_active = False
-    peak = entry_price
+    else 30-trading-day timeout -- with realistic fills (gap-through stops
+    fill at the open; lower-circuit-locked days can't sell). Walks as far as
+    data allows; if it can't resolve yet, returns the live open-position
+    state instead."""
+    n = len(c)
+    armed, peak = False, entry_price
     stop_level = entry_price * 0.90
-    max_hold = 30
-
-    last_k = min(max_hold, n - 1 - entry_idx)
-    for k in range(1, last_k + 1):
-        day_low = low[entry_idx + k]
-        day_high = high[entry_idx + k]
-
-        if day_low <= stop_level:
-            reason = "trail_stop" if trailing_active else "hard_stop_10pct"
-            return dict(status="closed", exit_day=k, exit_date=dates[entry_idx + k],
-                        exit_price=stop_level, exit_reason=reason)
-
-        if not trailing_active:
-            if day_high >= entry_price * 1.07:
-                trailing_active = True
-                peak = day_high
+    pending = None                      # exit triggered but blocked by a circuit lock
+    k = 0
+    while True:
+        k += 1
+        j = entry_idx + k
+        if j >= n:
+            last = n - 1
+            return dict(status="open", days_held=last - entry_idx, mark_date=dates[last],
+                        mark_price=c[last], trailing_active=armed, peak=peak,
+                        stop_level=stop_level, exit_blocked=pending is not None)
+        locked = _locked_down(o, h, l, c, j)
+        if pending is not None:
+            if locked:
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j], exit_price=o[j],
+                        exit_reason=pending, circuit_delayed=True)
+        if l[j] <= stop_level:
+            reason = "trail_stop" if armed else "hard_stop_10pct"
+            if locked:
+                pending = reason
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j],
+                        exit_price=min(stop_level, o[j]) if GAP_AWARE_STOPS else stop_level,
+                        exit_reason=reason,
+                        circuit_delayed=False)
+        if not armed:
+            if h[j] >= entry_price * 1.07:
+                armed, peak = True, h[j]
                 stop_level = peak * 0.98
-        else:
-            if day_high > peak:
-                peak = day_high
-                stop_level = peak * 0.98
-
-        if k == max_hold:
-            return dict(status="closed", exit_day=k, exit_date=dates[entry_idx + k],
-                        exit_price=close[entry_idx + k], exit_reason="day30_time")
-
-    days_held = last_k
-    mark_price = close[entry_idx + last_k] if last_k >= 0 else entry_price
-    mark_date = dates[entry_idx + last_k] if last_k >= 0 else dates[entry_idx]
-    return dict(status="open", days_held=days_held, mark_date=mark_date,
-                mark_price=mark_price, trailing_active=trailing_active,
-                peak=peak, stop_level=stop_level)
+        elif h[j] > peak:
+            peak = h[j]
+            stop_level = peak * 0.98
+        if k >= MAX_HOLD:
+            if locked:
+                pending = "day30_time"
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j], exit_price=c[j],
+                        exit_reason="day30_time", circuit_delayed=False)
 
 
 def _load_csv(path):
@@ -131,8 +213,17 @@ def _load_csv(path):
     return df
 
 
-def run_combined():
-    closed, open_pos, stock_series = [], [], {}
+def _stock(universe, name, df, fired):
+    return dict(universe=universe, name=name, dates=df["Date"].values,
+                o=df["Open"].values.astype(float), h=df["High"].values.astype(float),
+                l=df["Low"].values.astype(float), c=df["Close"].values.astype(float),
+                fired=fired)
+
+
+def collect_combined():
+    """Per-bar fired signal for every Combined stock (REV / MOM / REBOUND,
+    first match wins). Position-independent: the book decides what's taken."""
+    stocks, stock_series = [], {}
     for name, cfg in C.STOCKS.items():
         path = os.path.join(REPO, cfg["csv_path"])
         if not os.path.exists(path):
@@ -141,28 +232,15 @@ def run_combined():
         if len(df) < 280:
             continue
         stock_series[name] = (df["Date"].values, df["Close"].values.astype(float))
-
         ind = C.compute_indicators(df)
-        close, high, low = ind["close"], ind["high"], ind["low"]
-        dates = df["Date"].values
-        n = len(close)
-
         sigs = cfg.get("Signals", "BOTH")
-        allow_rev = sigs in ("REV", "BOTH")
-        allow_mom = sigs in ("MOM", "BOTH")
-
-        in_pos_until = -1
-        i = 252
-        while i < n:
-            if i <= in_pos_until:
-                i += 1
-                continue
-            fire_date = df["Date"].iloc[i]
-            fired = None
+        allow_rev, allow_mom = sigs in ("REV", "BOTH"), sigs in ("MOM", "BOTH")
+        fired = [None] * len(df)
+        for i in range(252, len(df)):
             if allow_rev and C.check_rev(ind, i):
-                fired = "REV"
+                fired[i] = "REV"
             elif allow_mom and C.check_mom(ind, i):
-                fired = "MOM"
+                fired[i] = "MOM"
             else:
                 reb, _p = C.check_rebound(ind, i)
                 # Combined.py's own REBOUND_ENABLED gate returns False always --
@@ -172,54 +250,16 @@ def run_combined():
                             and not np.isnan(ind["dd_20d"][i])):
                         p = C.rebound_probability(ind, i)
                         if not np.isnan(p) and p >= C.REBOUND_THRESHOLD:
-                            fired = "REBOUND"
+                            fired[i] = "REBOUND"
                 elif reb:
-                    fired = "REBOUND"
-            if fired is None or fire_date < START_DATE:
-                i += 1
-                continue
-
-            # Same-day entry: fills at the fire day's own close (see module
-            # docstring). entry_idx == i, so this is valid even when i is the
-            # most recent available bar -- no next-day bar is required.
-            entry_idx = i
-            entry_price = df["Close"].iloc[entry_idx]
-            if entry_price <= 0 or np.isnan(entry_price):
-                i += 1
-                continue
-
-            entry_date = df["Date"].iloc[entry_idx]
-            res = simulate_live(high, low, close, dates, entry_idx, entry_price)
-            if res["status"] == "closed":
-                ret_pct = (res["exit_price"] / entry_price - 1) * 100
-                closed.append(dict(
-                    universe="combined", stock=name, signal=fired,
-                    fire_date=fire_date, entry_date=entry_date, entry_price=entry_price,
-                    exit_date=res["exit_date"], exit_day=res["exit_day"],
-                    exit_reason=res["exit_reason"], exit_price=res["exit_price"],
-                    ret_pct=ret_pct, pnl_rs=ret_pct / 100 * TRADE_SIZE,
-                ))
-                in_pos_until = entry_idx + res["exit_day"]
-                i += 1
-            else:
-                mark_pct = (res["mark_price"] / entry_price - 1) * 100
-                open_pos.append(dict(
-                    universe="combined", stock=name, signal=fired,
-                    fire_date=fire_date, entry_date=entry_date, entry_price=entry_price,
-                    days_held=res["days_held"], mark_date=res["mark_date"],
-                    mark_price=res["mark_price"], unrealized_pct=mark_pct,
-                    unrealized_pnl_rs=mark_pct / 100 * TRADE_SIZE,
-                    trailing_active=res["trailing_active"], peak=res["peak"],
-                    stop_level=res["stop_level"],
-                ))
-                break
-    return closed, open_pos, stock_series
+                    fired[i] = "REBOUND"
+        stocks.append(_stock("combined", name, df, fired))
+    return stocks, stock_series
 
 
-def run_smallcap():
-    closed, open_pos, stock_series = [], [], {}
-    universe = S.load_universe()
-    for name, cfg in universe.items():
+def collect_smallcap():
+    stocks, stock_series = [], {}
+    for name, cfg in S.load_universe().items():
         if name in S.EXCLUDE:
             continue
         path = cfg["csv_path"] if os.path.isabs(cfg["csv_path"]) else os.path.join(REPO, cfg["csv_path"])
@@ -227,72 +267,128 @@ def run_smallcap():
             continue
         df = _load_csv(path)
         ok, _reason = S.data_quality_ok(df)
-        if not ok:
-            continue
-        if len(df) < 280:
+        if not ok or len(df) < 280:
             continue
         stock_series[name] = (df["Date"].values, df["Close"].values.astype(float))
-
         F = S.compute_indicators(df)
-        close, high, low = F["close"], F["high"], F["low"]
-        dates = df["Date"].values
-        n = len(close)
-
-        in_pos_until = -1
-        i = 252
-        while i < n:
-            if i <= in_pos_until:
-                i += 1
-                continue
-            fire_date = df["Date"].iloc[i]
-            fired = None
+        fired = [None] * len(df)
+        for i in range(252, len(df)):
             if S.check_rev(F, i):
-                fired = "REV"
+                fired[i] = "REV"
             elif S.check_mom(F, i):
-                fired = "MOM"
+                fired[i] = "MOM"
             else:
+                # check_rebound returns (bool, prob): unpack, never test the tuple
                 reb, _p = S.check_rebound(F, i)
                 if reb:
-                    fired = "REBOUND"
-            if fired is None or fire_date < START_DATE:
-                i += 1
-                continue
+                    fired[i] = "REBOUND"
+        stocks.append(_stock("smallcap", name, df, fired))
+    return stocks, stock_series
 
-            # Same-day entry: fills at the fire day's own close (see module
-            # docstring). entry_idx == i, so this is valid even when i is the
-            # most recent available bar -- no next-day bar is required.
-            entry_idx = i
-            entry_price = df["Close"].iloc[entry_idx]
-            if entry_price <= 0 or np.isnan(entry_price):
-                i += 1
-                continue
 
-            entry_date = df["Date"].iloc[entry_idx]
-            res = simulate_live(high, low, close, dates, entry_idx, entry_price)
+_SIG_RANK = {"REV": 0, "MOM": 1, "REBOUND": 2}
+
+
+def _rank(cands, priority):
+    """Order same-day candidates when the book can't take them all."""
+    if priority == "signal":            # REV > MOM > REBOUND, Combined first, then name
+        key = lambda x: (_SIG_RANK[x["signal"]], x["universe"] != "combined", x["name"])
+    elif priority == "combined_first":
+        key = lambda x: (x["universe"] != "combined", _SIG_RANK[x["signal"]], x["name"])
+    elif priority == "deepest_drop":    # most negative 5-day return first
+        key = lambda x: (x["ret5"], x["name"])
+    elif priority == "strongest_up":    # most positive 5-day return first
+        key = lambda x: (-x["ret5"], x["name"])
+    elif priority == "alpha":
+        key = lambda x: (x["name"],)
+    else:
+        raise ValueError(priority)
+    return sorted(cands, key=key)
+
+
+def run_book(stocks, start_date=None, max_open="default", priority=None, entry_mode=None):
+    """One shared book across all universes, walked date by date.
+    Returns (closed, open_positions, pending_entries, skipped)."""
+    start_date = START_DATE if start_date is None else pd.Timestamp(start_date)
+    max_open = MAX_OPEN_POSITIONS if max_open == "default" else max_open   # None = no cap
+    priority = priority or PRIORITY
+    entry_mode = entry_mode or ENTRY_MODE
+
+    by_date = defaultdict(list)
+    for s in stocks:
+        start_i = int(np.searchsorted(s["dates"], np.datetime64(start_date)))
+        for i in range(max(252, start_i), len(s["c"])):
+            if s["fired"][i] is not None:
+                ret5 = s["c"][i] / s["c"][i - 5] * 100 - 100 if i >= 5 else 0.0
+                by_date[s["dates"][i]].append(dict(stock=s, i=i, signal=s["fired"][i],
+                                                   universe=s["universe"], name=s["name"], ret5=ret5))
+
+    closed, openp, pending, skipped = [], [], [], []
+    busy_until = {}        # (universe, name) -> last busy date (inclusive); None = still open
+    active = []            # exit dates of positions occupying a slot (None = open)
+    for d in sorted(by_date):
+        active = [x for x in active if x is None or x > d]
+        eligible = []
+        for cand in by_date[d]:
+            key = (cand["universe"], cand["name"])
+            if key in busy_until and (busy_until[key] is None or busy_until[key] >= d):
+                continue
+            eligible.append(cand)
+        for cand in _rank(eligible, priority):
+            s, i = cand["stock"], cand["i"]
+            base = dict(universe=s["universe"], stock=s["name"], signal=cand["signal"],
+                        fire_date=pd.Timestamp(d))
+            if max_open is not None and len(active) >= max_open:
+                skipped.append(dict(base, reason="book_full"))
+                continue
+            entry_idx = i if entry_mode == "close" else i + 1
+            if entry_idx >= len(s["c"]):
+                pending.append(base)                    # next_open, no next bar yet
+                continue
+            if _locked_up(s["o"], s["h"], s["l"], s["c"], entry_idx):
+                skipped.append(dict(base, reason="upper_circuit"))
+                continue
+            entry_price = s["c"][entry_idx] if entry_mode == "close" else s["o"][entry_idx]
+            if not entry_price > 0:
+                continue
+            entry_date = pd.Timestamp(s["dates"][entry_idx])
+            res = simulate_live(s["o"], s["h"], s["l"], s["c"], s["dates"], entry_idx, entry_price)
+            key = (s["universe"], s["name"])
             if res["status"] == "closed":
-                ret_pct = (res["exit_price"] / entry_price - 1) * 100
-                closed.append(dict(
-                    universe="smallcap", stock=name, signal=fired,
-                    fire_date=fire_date, entry_date=entry_date, entry_price=entry_price,
-                    exit_date=res["exit_date"], exit_day=res["exit_day"],
-                    exit_reason=res["exit_reason"], exit_price=res["exit_price"],
-                    ret_pct=ret_pct, pnl_rs=ret_pct / 100 * TRADE_SIZE,
-                ))
-                in_pos_until = entry_idx + res["exit_day"]
-                i += 1
+                gross_pct = (res["exit_price"] / entry_price - 1) * 100
+                sell_value = TRADE_SIZE * res["exit_price"] / entry_price
+                ch = charges_rs(TRADE_SIZE, sell_value)
+                pnl = sell_value - TRADE_SIZE - ch
+                closed.append(dict(base, entry_date=entry_date, entry_price=entry_price,
+                                   exit_date=pd.Timestamp(res["exit_date"]), exit_day=res["exit_day"],
+                                   exit_reason=res["exit_reason"], exit_price=res["exit_price"],
+                                   circuit_delayed=res["circuit_delayed"],
+                                   gross_ret_pct=gross_pct, charges_rs=ch,
+                                   ret_pct=pnl / TRADE_SIZE * 100, pnl_rs=pnl))
+                busy_until[key] = pd.Timestamp(res["exit_date"]).to_datetime64()
+                active.append(busy_until[key])
             else:
-                mark_pct = (res["mark_price"] / entry_price - 1) * 100
-                open_pos.append(dict(
-                    universe="smallcap", stock=name, signal=fired,
-                    fire_date=fire_date, entry_date=entry_date, entry_price=entry_price,
-                    days_held=res["days_held"], mark_date=res["mark_date"],
-                    mark_price=res["mark_price"], unrealized_pct=mark_pct,
-                    unrealized_pnl_rs=mark_pct / 100 * TRADE_SIZE,
-                    trailing_active=res["trailing_active"], peak=res["peak"],
-                    stop_level=res["stop_level"],
-                ))
-                break
-    return closed, open_pos, stock_series
+                mark_value = TRADE_SIZE * res["mark_price"] / entry_price
+                ch = charges_rs(TRADE_SIZE, mark_value)          # estimated round trip
+                upnl = mark_value - TRADE_SIZE - ch
+                openp.append(dict(base, entry_date=entry_date, entry_price=entry_price,
+                                  days_held=res["days_held"], mark_date=res["mark_date"],
+                                  mark_price=res["mark_price"], charges_rs=ch,
+                                  unrealized_pct=upnl / TRADE_SIZE * 100, unrealized_pnl_rs=upnl,
+                                  trailing_active=res["trailing_active"], peak=res["peak"],
+                                  stop_level=res["stop_level"], exit_blocked=res["exit_blocked"]))
+                busy_until[key] = None
+                active.append(None)
+    return closed, openp, pending, skipped
+
+
+def run_all(start_date=None, **kw):
+    """Collect both universes and run the shared book. Returns
+    (closed, open, pending, skipped, combined_series, smallcap_series)."""
+    c_stocks, c_series = collect_combined()
+    s_stocks, s_series = collect_smallcap()
+    closed, openp, pending, skipped = run_book(c_stocks + s_stocks, start_date=start_date, **kw)
+    return closed, openp, pending, skipped, c_series, s_series
 
 
 def _dt(v):
@@ -482,7 +578,7 @@ def signal_breakdown(closed):
     return out
 
 
-def build_summary(closed, openp, start_date, end_date):
+def build_summary(closed, openp, start_date, end_date, pending=(), skipped=()):
     n_closed, n_open = len(closed), len(openp)
     realized = sum(t["pnl_rs"] for t in closed)
     unrealized = sum(t["unrealized_pnl_rs"] for t in openp)
@@ -525,11 +621,19 @@ def build_summary(closed, openp, start_date, end_date):
         pct_failure_1=(round(bucket_n["failure_1"] / n_closed * 100, 1) if n_closed else 0.0),
         pct_failure_2=(round(bucket_n["failure_2"] / n_closed * 100, 1) if n_closed else 0.0),
         n_success=bucket_n["success"], n_failure_1=bucket_n["failure_1"], n_failure_2=bucket_n["failure_2"],
+        # live-realism bookkeeping
+        charges_paid_rs=round(sum(t["charges_rs"] for t in closed), 2),
+        gross_realized_pnl_rs=round(realized + sum(t["charges_rs"] for t in closed), 2),
+        n_circuit_delayed_exits=sum(1 for t in closed if t.get("circuit_delayed")),
+        n_exit_blocked_now=sum(1 for t in openp if t.get("exit_blocked")),
+        n_pending_entries=len(pending),
+        n_skipped_book_full=sum(1 for x in skipped if x["reason"] == "book_full"),
+        n_skipped_upper_circuit=sum(1 for x in skipped if x["reason"] == "upper_circuit"),
     )
 
 
-def build_block(closed, openp, stock_series, start_date, end_date):
-    summ = build_summary(closed, openp, start_date, end_date)
+def build_block(closed, openp, stock_series, start_date, end_date, pending=(), skipped=()):
+    summ = build_summary(closed, openp, start_date, end_date, pending, skipped)
     return dict(
         summary=summ,
         deals=deal_records(closed, openp),
@@ -537,12 +641,16 @@ def build_block(closed, openp, stock_series, start_date, end_date):
         monthly=monthly_series(closed, summ["avg_capital_deployed_rs"]),
         baseline=baseline_basket(stock_series, start_date, end_date),
         signal_breakdown=signal_breakdown(closed),
+        skipped=records(skipped, ["fire_date"]),
     )
 
 
-def main():
-    c_closed, c_open, c_series = run_combined()
-    s_closed, s_open, s_series = run_smallcap()
+def build_view(stocks, c_series, s_series, start_date):
+    """Everything the dashboard shows, for a book that started on start_date."""
+    closed, openp, pending, skipped = run_book(stocks, start_date=start_date)
+    pick = lambda rows, u: [r for r in rows if r["universe"] == u]
+    c_closed, c_open, s_closed, s_open = (pick(closed, "combined"), pick(openp, "combined"),
+                                          pick(closed, "smallcap"), pick(openp, "smallcap"))
 
     all_dates = []
     for series in (c_series, s_series):
@@ -554,20 +662,38 @@ def main():
     total_series = {f"C:{k}": v for k, v in c_series.items()}
     total_series.update({f"S:{k}": v for k, v in s_series.items()})
 
-    out = {
+    return {
         "generated_at": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
-        "start_date": START_DATE.strftime("%Y-%m-%d"),
+        "start_date": pd.Timestamp(start_date).strftime("%Y-%m-%d"),
         "data_as_of": end_date.strftime("%Y-%m-%d"),
         "trade_size": TRADE_SIZE,
-        "combined": build_block(c_closed, c_open, c_series, START_DATE, end_date),
-        "smallcap": build_block(s_closed, s_open, s_series, START_DATE, end_date),
-        "total": build_block(c_closed + s_closed, c_open + s_open, total_series, START_DATE, end_date),
+        "realism": dict(entry_mode=ENTRY_MODE, max_open_positions=MAX_OPEN_POSITIONS,
+                        priority=PRIORITY, gap_aware_stops=True, circuit_locks=True,
+                        charges="delivery: STT 0.1% each side, stamp 0.015% buy, NSE txn + SEBI + GST, "
+                                f"DP Rs{DP_CHARGE_PER_SELL}/sell, brokerage Rs{BROKERAGE_PER_ORDER:g}/order"),
+        "combined": build_block(c_closed, c_open, c_series, start_date, end_date,
+                                pick(pending, "combined"), pick(skipped, "combined")),
+        "smallcap": build_block(s_closed, s_open, s_series, start_date, end_date,
+                                pick(pending, "smallcap"), pick(skipped, "smallcap")),
+        "total": build_block(closed, openp, total_series, start_date, end_date, pending, skipped),
+    }
+
+
+def main():
+    c_stocks, c_series = collect_combined()
+    s_stocks, s_series = collect_smallcap()
+    stocks = c_stocks + s_stocks
+    views = {
+        "live": build_view(stocks, c_series, s_series, START_DATE),
+        "ytd": build_view(stocks, c_series, s_series, YTD_START_DATE),
     }
 
     with open(OUT_PATH, "w") as f:
-        f.write("window.DRYRUN_DATA = ")
-        json.dump(out, f)
-        f.write(";\n")
+        # DRYRUN_VIEWS holds both views; DRYRUN_DATA stays = the live view so
+        # anything reading the old single-view shape keeps working.
+        f.write("window.DRYRUN_VIEWS = ")
+        json.dump(views, f)
+        f.write(";\nwindow.DRYRUN_DATA = window.DRYRUN_VIEWS.live;\n")
 
 
 if __name__ == "__main__":

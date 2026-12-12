@@ -1,0 +1,72 @@
+=== 1. Refactor check (all realism OFF, no cap) ===
+trades 5517  avg 2.87%   (old engine: 5517 trades, +2.87%)
+{('combined', 'MOM'): 57, ('combined', 'REBOUND'): 492, ('combined', 'REV'): 503, ('smallcap', 'MOM'): 633, ('smallcap', 'REBOUND'): 2220, ('smallcap', 'REV'): 1612}
+
+=== 2. Attribution, no cap (each row adds one effect) ===
+                                    trades  avg_net    win  pnl_L  charges_L  peak_open  circuit_delayed  upper_circ_skips
+model                                                                                                                     
+frictionless (old dry run)            5517     2.87  65.65  31.69       0.00         97                0                 0
++ gap-through stops fill at open      5517     2.01  64.17  22.22       0.00         97                0                 0
++ circuit locks (can't sell/buy)      5508     1.93  64.07  21.24       0.00         96               38                32
++ charges = REALISTIC, close entry    5508     1.62  63.91  17.89       3.35         96               38                32
+REALISTIC, next-open entry            5364     1.28  62.49  13.74       3.26         97               38                46
+
+=== 3. Capital cap x priority rule (full realism, close entry) ===
+                     trades  skipped  avg_net    win  pnl_L  capital_L  ann_ret_on_cap  max_dd_L  worst_year_L
+cap  priority                                                                                                 
+none signal            5508        0     1.62  63.91  17.89       19.2           21.27     -3.69          0.17
+80   signal            5460      258     1.62  63.96  17.70       16.0           25.25     -3.53          0.02
+     combined_first    5456      255     1.62  63.89  17.69       16.0           25.24     -3.55          0.03
+     deepest_drop      5444      246     1.62  63.89  17.63       16.0           25.16     -3.49          0.06
+     strongest_up      5438      276     1.62  63.90  17.58       16.0           25.08     -3.58         -0.01
+     alpha             5453      253     1.60  63.84  17.50       16.0           24.97     -3.67         -0.11
+60   signal            5150     1676     1.44  63.11  14.81       12.0           28.18     -3.42         -0.67
+     combined_first    5150     1637     1.43  62.97  14.76       12.0           28.08     -3.33         -0.59
+     deepest_drop      5137     1441     1.50  63.23  15.42       12.0           29.34     -3.30         -0.30
+     strongest_up      5093     1847     1.47  62.87  14.95       12.0           28.44     -3.45         -0.70
+     alpha             5105     1623     1.51  63.04  15.42       12.0           29.33     -3.25         -0.30
+40   signal            4249     5270     1.36  62.41  11.60        8.0           33.10     -2.25         -0.16
+     combined_first    4272     5209     1.34  62.13  11.49        8.0           32.78     -2.19         -0.14
+     deepest_drop      4235     4668     1.19  62.48  10.10        8.0           28.82     -2.52         -0.49
+     strongest_up      4236     5414     1.15  61.85   9.71        8.0           27.72     -2.66         -0.28
+     alpha             4224     5089     1.34  61.91  11.36        8.0           32.42     -2.26         -0.17
+30   signal            3420     8420     1.49  62.89  10.22        6.0           38.90     -1.69         -0.04
+     combined_first    3469     8184     1.44  61.98   9.97        6.0           37.91     -1.52         -0.15
+     deepest_drop      3408     7373     1.18  62.27   8.02        6.0           30.50     -1.79         -0.33
+     strongest_up      3440     8345     1.28  62.09   8.81        6.0           33.50     -2.05         -0.41
+     alpha             3458     7935     1.44  62.23   9.95        6.0           37.87     -1.68          0.35
+20   signal            2410    12094     1.19  63.32   5.72        4.0           32.65     -1.02         -0.17
+     combined_first    2452    11892     1.06  61.50   5.19        4.0           29.63     -1.25         -0.52
+     deepest_drop      2422    10880     0.99  61.35   4.81        4.0           27.46     -1.43         -0.64
+     strongest_up      2494    11826     1.37  62.47   6.85        4.0           39.10     -1.47         -0.00
+     alpha             2416    11768     1.18  62.58   5.71        4.0           32.63     -1.20          0.08
+
+P&L by entry year (Rs lakh):
+                     y2022  y2023  y2024  y2025  y2026
+cap  priority                                         
+none signal           1.55   4.95   7.77   0.17   3.45
+80   signal           1.55   4.95   7.74   0.02   3.44
+     combined_first   1.55   4.95   7.74   0.03   3.42
+     deepest_drop     1.55   4.95   7.68   0.06   3.40
+     strongest_up     1.55   4.95   7.76  -0.01   3.33
+     alpha            1.55   4.95   7.64  -0.11   3.48
+60   signal           1.36   4.89   6.30  -0.67   2.93
+     combined_first   1.29   4.93   6.18  -0.59   2.94
+     deepest_drop     1.43   4.89   6.52  -0.30   2.88
+     strongest_up     1.32   4.88   6.49  -0.70   2.96
+     alpha            1.32   4.97   6.57  -0.30   2.86
+40   signal           0.71   3.77   4.36  -0.16   2.92
+     combined_first   0.70   3.84   4.30  -0.14   2.79
+     deepest_drop     0.91   3.98   4.61  -0.49   1.10
+     strongest_up     0.74   4.01   4.68  -0.28   0.57
+     alpha            0.70   3.99   4.20  -0.17   2.63
+30   signal           0.57   3.38   3.70  -0.04   2.61
+     combined_first   0.54   3.31   3.76  -0.15   2.51
+     deepest_drop     1.02   3.46   3.08  -0.33   0.79
+     strongest_up     0.66   3.76   4.05  -0.41   0.75
+     alpha            0.58   3.38   3.36   0.35   2.29
+20   signal           0.52   2.33   2.61  -0.17   0.43
+     combined_first   0.44   2.25   2.73  -0.52   0.29
+     deepest_drop     0.82   2.50   1.75  -0.64   0.37
+     strongest_up     0.57   2.80   2.89  -0.00   0.60
+     alpha            0.62   2.39   1.99   0.08   0.63

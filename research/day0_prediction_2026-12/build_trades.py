@@ -11,12 +11,14 @@ import dryrun_update as D
 import Combined as C, Smallcap as S
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trades.pkl")
-D.START_DATE = pd.Timestamp("1990-01-01")      # full history, not the dry-run go-live
-
 # ── 1. trades, exactly as the dry-run engine would have taken them ──────────
-cc, _, _ = D.run_combined()
-sc, _, _ = D.run_smallcap()
-T = pd.DataFrame(cc + sc)
+# This study used the ORIGINAL frictionless engine: every fire taken (no
+# capital cap), stops fill exactly at the stop, no circuit locks, no charges.
+# The engine now models all of those (research/live_realism_2026-12/); switch
+# them off here so this study reproduces exactly (5,517 trades, +2.87% avg).
+D.GAP_AWARE_STOPS, D.CIRCUIT_LOCKS, D.CHARGES_ON = False, False, False
+closed, _, _, _, _, _ = D.run_all(start_date="1990-01-01", max_open=None)
+T = pd.DataFrame(closed)
 T["entry_date"] = pd.to_datetime(T["entry_date"]); T["exit_date"] = pd.to_datetime(T["exit_date"])
 print("trades:", len(T), T.groupby(["universe", "signal"]).size().to_dict())
 

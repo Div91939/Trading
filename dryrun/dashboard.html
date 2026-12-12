@@ -33,6 +33,12 @@
   .tab.active{color:var(--accent); border-bottom-color:var(--accent);}
 
   .subtabs{display:flex; gap:4px; margin-bottom:16px;}
+  .viewtoggle{display:inline-flex; background:var(--panel2); border:1px solid var(--border); border-radius:9px;
+              padding:3px; gap:3px; margin:0 0 16px;}
+  .viewtoggle button{background:transparent; border:0; color:var(--text-dim); font:inherit; font-size:13px;
+              font-weight:600; padding:7px 14px; border-radius:7px; cursor:pointer;}
+  .viewtoggle button:hover{color:var(--text);}
+  .viewtoggle button.active{background:var(--accent); color:#fff;}
   .subtab{padding:6px 14px; font-size:13px; font-weight:600; color:var(--text-dim); cursor:pointer;
           border-radius:7px; background:var(--panel2); user-select:none;}
   .subtab.active{color:#fff; background:var(--accent);}
@@ -104,6 +110,10 @@
 <body>
 <div class="wrap">
   <h1>Signal dry run</h1>
+  <div class="viewtoggle" role="group" aria-label="Start date" id="viewToggle">
+    <button type="button" data-view="live" class="active" aria-pressed="true">Since go-live <span id="liveStartLbl"></span></button>
+    <button type="button" data-view="ytd" aria-pressed="false">As if live since <span id="ytdStartLbl"></span></button>
+  </div>
   <p class="sub" id="asof">Loading…</p>
 
   <div class="tabs" role="tablist" id="uniTabs">
@@ -123,18 +133,21 @@
     Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
     REV + MOM + REBOUND only, exactly Combined.py / Smallcap.py's live thresholds ·
     Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False) ·
-    Entered the same day a signal fires, at that day's own close · Rs 20,000/trade, no sizing, one open position per stock at a time ·
+    Entered the same day a signal fires, at that day's own close (live plan: scan ~15:15 IST, order before 15:30) · Rs <span id="footSize"></span>/trade, no sizing, one open position per stock at a time ·
+    one shared book across both universes, <span id="footCap"></span> ·
     exit rule: +7% arms a 2% trailing stop (floor ≈ +4.86%) · −10% hard stop · 30-trading-day timeout ·
     Baseline = equal-weighted buy-and-hold of every stock in that universe, anchored at the first close
     on/after the start date · capital-deployed and CAGR use a calendar-day position count, an approximation,
-    not an exact daily ledger · pure simulation, no broker, no transaction costs or slippage.
+    not an exact daily ledger · realistic fills: stops the stock gaps through fill at the open, a stock locked at its
+    lower circuit can't be sold (and at its upper circuit can't be bought) · P&amp;L is net of delivery charges
+    (STT, stamp, exchange/SEBI fees, GST, DP charge) · still a simulation — no broker, no intraday slippage modelled.
   </footer>
 </div>
 
 <script src="dashboard_data.js"></script>
 <script>
-let DATA = null;
-const state = { uni: 'combined', sub: 'overview', search: '', statusFilter: 'all', sortKey: 'entry_date', sortDir: -1, page: 0 };
+let DATA = null, VIEWS = null;
+const state = { view: 'live', uni: 'combined', sub: 'overview', search: '', statusFilter: 'all', sortKey: 'entry_date', sortDir: -1, page: 0 };
 const PAGE_SIZE = 25;
 
 const fmtRs = (n) => {
@@ -173,6 +186,11 @@ function renderTopCards(block){
     ['Avg P&L per deal', fmtRs(s.avg_pnl_per_deal_rs), pctClass(s.avg_pnl_per_deal_rs)],
     ['Avg / median holding days', (s.avg_hold_days??'—')+' / '+(s.median_hold_days??'—'), ''],
     ['Win rate', s.trades_closed ? s.win_rate_pct.toFixed(1)+'%' : '—', pctClass(s.win_rate_pct-50)],
+    ['Charges paid', fmtRs(s.charges_paid_rs), '', 'already deducted from P&L · gross realized ' + fmtRs(s.gross_realized_pnl_rs)],
+    ['Fires skipped', String((s.n_skipped_book_full ?? 0) + (s.n_skipped_upper_circuit ?? 0)), '',
+      (DATA.realism && DATA.realism.max_open_positions ? s.n_skipped_book_full + ' book full (cap ' + DATA.realism.max_open_positions + ')' : 'no position cap')
+      + ' · ' + (s.n_skipped_upper_circuit ?? 0) + ' unbuyable (locked at upper circuit)'
+      + (s.n_exit_blocked_now ? ' · ' + s.n_exit_blocked_now + ' exit(s) stuck at lower circuit' : '')],
   ];
   return `<div class="cards">${cards.map(([label,val,cls,sub2])=>`
     <div class="card"><div class="label">${label}</div><div class="value ${cls||''}">${val}</div>${sub2?`<div class="sub2">${sub2}</div>`:''}</div>
@@ -480,14 +498,43 @@ function wireTabs(){
   });
 }
 
-try {
-  if (typeof window.DRYRUN_DATA === 'undefined') throw new Error('no data');
-  DATA = window.DRYRUN_DATA;
+const fmtDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
+
+function applyView(view){
+  state.view = view; state.page = 0;
+  DATA = VIEWS[view];
+  const r = DATA.realism || {};
+  const what = view === 'live'
+    ? `Live since go-live on ${fmtDate(DATA.start_date)} — nothing before this date counts`
+    : `Simulated as if this had gone live on ${fmtDate(DATA.start_date)} — same rules, same realistic fills, re-derived every run`;
   document.getElementById('asof').textContent =
-    `Tracking from ${DATA.start_date} (fresh start — nothing before this date counts) — data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every qualifying REV/MOM/REBOUND fire taken, entered same-day at that day's close.`;
+    `${what}. Data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. `
+    + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every REV/MOM/REBOUND fire taken`
+    + (r.max_open_positions ? ` up to a ${r.max_open_positions}-position cap` : ' (no position cap)')
+    + `, entered ${r.entry_mode === 'next_open' ? "at the next day's open" : "at the fire day's close"}, net of charges.`;
   document.getElementById('footStart').textContent = DATA.start_date;
-  wireTabs();
+  document.getElementById('footSize').textContent = DATA.trade_size.toLocaleString('en-IN');
+  document.getElementById('footCap').textContent = r.max_open_positions
+    ? `capped at ${r.max_open_positions} open positions (fires beyond it skipped, REV > MOM > REBOUND, Combined first)`
+    : 'no cap on open positions';
+  document.querySelectorAll('#viewToggle button').forEach(b => {
+    const on = b.getAttribute('data-view') === view;
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   render();
+}
+
+try {
+  if (typeof window.DRYRUN_VIEWS !== 'undefined') VIEWS = window.DRYRUN_VIEWS;
+  else if (typeof window.DRYRUN_DATA !== 'undefined') VIEWS = { live: window.DRYRUN_DATA };   // old single-view file
+  else throw new Error('no data');
+  document.getElementById('liveStartLbl').textContent = '(' + fmtDate(VIEWS.live.start_date) + ')';
+  if (VIEWS.ytd) document.getElementById('ytdStartLbl').textContent = fmtDate(VIEWS.ytd.start_date);
+  else document.querySelector('#viewToggle [data-view="ytd"]').style.display = 'none';
+  document.querySelectorAll('#viewToggle button').forEach(b =>
+    b.addEventListener('click', () => applyView(b.getAttribute('data-view'))));
+  wireTabs();
+  applyView('live');
 } catch (err) {
   document.getElementById('content').innerHTML =
     '<div class="panel"><p class="note">Could not load trade data — dashboard_data.js must sit in the same folder as this file, and be a valid file (re-run dryrun_update.py if it looks broken).</p></div>';
