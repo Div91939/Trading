@@ -123,7 +123,7 @@
     Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
     REV + MOM + REBOUND only, exactly Combined.py / Smallcap.py's live thresholds ·
     Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False) ·
-    Rs 20,000/trade, no sizing, one open position per stock at a time ·
+    Entered the same day a signal fires, at that day's own close · Rs 20,000/trade, no sizing, one open position per stock at a time ·
     exit rule: +7% arms a 2% trailing stop (floor ≈ +4.86%) · −10% hard stop · 30-trading-day timeout ·
     Baseline = equal-weighted buy-and-hold of every stock in that universe, anchored at the first close
     on/after the start date · capital-deployed and CAGR use a calendar-day position count, an approximation,
@@ -484,7 +484,7 @@ try {
   if (typeof window.DRYRUN_DATA === 'undefined') throw new Error('no data');
   DATA = window.DRYRUN_DATA;
   document.getElementById('asof').textContent =
-    `Tracking from ${DATA.start_date} (fresh start — nothing before this date counts) — data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every qualifying REV/MOM/REBOUND fire taken.`;
+    `Tracking from ${DATA.start_date} (fresh start — nothing before this date counts) — data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every qualifying REV/MOM/REBOUND fire taken, entered same-day at that day's close.`;
   document.getElementById('footStart').textContent = DATA.start_date;
   wireTabs();
   render();
