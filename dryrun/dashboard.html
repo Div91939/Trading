@@ -62,6 +62,7 @@
   .bucketbar div{height:100%;}
   .bucketlegend{display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--text-dim);}
   .bucketlegend .dot{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:middle;}
+  td .dot{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:middle;}
 
   .baseline-compare{display:flex; gap:18px; flex-wrap:wrap; margin-bottom:10px;}
   .bc-col{flex:1; min-width:180px;}
@@ -135,7 +136,7 @@
     <span id="footReb"></span> ·
     Entered the same day a signal fires, at that day's own close (live plan: scan ~15:15 IST, order before 15:30) · Rs <span id="footSize"></span>/trade, no sizing, one open position per stock at a time ·
     one shared book across both universes, <span id="footCap"></span> ·
-    exit rule: <span id="footExit"></span> · −10% hard stop · 30-trading-day timeout ·
+    exit rule: <span id="footExit"></span> ·
     Baseline = equal-weighted buy-and-hold of every stock in that universe, anchored at the first close
     on/after the start date · capital-deployed and CAGR use a calendar-day position count, an approximation,
     not an exact daily ledger · realistic fills: stops the stock gaps through fill at the open, a stock locked at its
@@ -160,6 +161,14 @@ const fmtPct = (n, d=2) => (n === null || n === undefined || isNaN(n)) ? '—' :
 const pctClass = (n) => (n === null || n === undefined) ? '' : (n >= 0 ? 'good' : 'bad');
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+const EXIT_STYLE = {
+  trail_stop: ['Trailing stop', 'success'],
+  profit_lock: ['Profit lock', 'success'],
+  time_exit: ['Time limit', 'failure_2'],
+  day30_time: ['30-day timeout', 'failure_2'],
+  hard_stop_10pct: ['Stop loss', 'failure_1'],
+  backstop_20pct: ['Backstop −20%', 'failure_1'],
+};
 function signalPill(sig){
   const cls = sig === 'REV' ? 'rev' : sig === 'MOM' ? 'mom' : 'rebound';
   return `<span class="pill ${cls}">${sig}</span>`;
@@ -167,8 +176,7 @@ function signalPill(sig){
 function statusBadge(deal){
   if (deal.status === 'open') return `<span class="status-badge open">Open</span>`;
   const r = deal.exit_reason;
-  const label = r === 'trail_stop' ? 'Success' : r === 'hard_stop_10pct' ? 'Failure 1' : 'Failure 2';
-  const cls = r === 'trail_stop' ? 'success' : r === 'hard_stop_10pct' ? 'failure_1' : 'failure_2';
+  const [label, cls] = EXIT_STYLE[r] || [r, 'failure_2'];
   return `<span class="status-badge ${cls}">${label}</span>`;
 }
 
@@ -200,7 +208,24 @@ function renderTopCards(block){
 
 function renderBuckets(block){
   const s = block.summary;
-  if (!s.trades_closed) return `<div class="panel"><h2>Success / Failure split</h2><p class="note">No closed trades yet.</p></div>`;
+  if (!s.trades_closed) return `<div class="panel"><h2>How trades ended</h2><p class="note">No closed trades yet.</p></div>`;
+  if (s.exit_buckets) {
+    const color = {success:'var(--good)', failure_1:'var(--bad)', failure_2:'var(--warn)'};
+    const b = s.exit_buckets;
+    return `
+  <div class="panel">
+    <h2>How trades ended <span class="tag">of ${s.trades_closed} closed trades</span></h2>
+    <div class="bucketbar">${b.map(x=>`<div style="width:${x.pct}%; background:${color[(EXIT_STYLE[x.key]||[0,'failure_2'])[1]]}"></div>`).join('')}</div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Exit</th><th>Trades</th><th>Share</th><th>Profitable</th><th>Avg net</th><th>Net P&amp;L</th></tr></thead>
+      <tbody>${b.map(x=>`<tr>
+        <td><span class="dot" style="background:${color[(EXIT_STYLE[x.key]||[0,'failure_2'])[1]]}"></span> ${esc(x.label)}</td>
+        <td>${x.n}</td><td>${x.pct}%</td><td>${x.win_pct}%</td>
+        <td class="${pctClass(x.avg_ret_pct)}">${fmtPct(x.avg_ret_pct)}</td>
+        <td class="${pctClass(x.pnl_rs)}">${fmtRs(x.pnl_rs)}</td></tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+  }
   return `
   <div class="panel">
     <h2>Success / Failure split <span class="tag">of ${s.trades_closed} closed trades</span></h2>
@@ -452,9 +477,7 @@ function renderDeals(block){
       <select id="statusFilter">
         <option value="all" ${state.statusFilter==='all'?'selected':''}>All statuses</option>
         <option value="open" ${state.statusFilter==='open'?'selected':''}>Open</option>
-        <option value="trail_stop" ${state.statusFilter==='trail_stop'?'selected':''}>Success</option>
-        <option value="hard_stop_10pct" ${state.statusFilter==='hard_stop_10pct'?'selected':''}>Failure 1</option>
-        <option value="day30_time" ${state.statusFilter==='day30_time'?'selected':''}>Failure 2</option>
+        ${Object.entries(EXIT_STYLE).map(([k,[lab]])=>`<option value="${k}" ${state.statusFilter===k?'selected':''}>${lab}</option>`).join('')}
       </select>
     </div>
     <div class="tablewrap">
@@ -552,7 +575,7 @@ function applyView(view){
   document.getElementById('footCap').textContent = r.max_open_positions
     ? `at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} open at once = ${r.max_open_positions} slots (fires beyond it skipped, ${order}, Combined first)`
     : 'no cap on open positions';
-  document.getElementById('footExit').textContent = r.exit || '+7% arms a 2% trailing stop';
+  document.getElementById('footExit').textContent = r.exit || '+7% arms a 2% trailing stop · −10% hard stop · 30-trading-day timeout';
   document.getElementById('footReb').textContent = r.combined_rebound === false
     ? 'Combined REBOUND not taken (switched off in the live scanner too, REBOUND_ENABLED = False)'
     : "Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False)";

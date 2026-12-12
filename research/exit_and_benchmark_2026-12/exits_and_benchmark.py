@@ -24,6 +24,7 @@ import dryrun_update as D
 pd.set_option("display.width", 220)
 D.TRADE_SIZE, D.MAX_OPEN_POSITIONS = 10000.0, None
 D.COMBINED_REBOUND = True    # engine default changed after this study ran (exits set per variant)
+D.EXIT_MODE = "legacy"        # engine default changed after this study ran
 c_st, _ = D.collect_combined()
 s_st, _ = D.collect_smallcap()
 STOCKS = c_st + s_st

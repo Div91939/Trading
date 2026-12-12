@@ -24,7 +24,10 @@ back on for research that reproduces older studies.
 
 ALLOCATION (Dec 2026): Rs 20k per trade, at most Rs 10 lakh open at once
 (50 slots); fires that don't fit are skipped, MOM first, then REV, then
-REBOUND. Success exit: +7% arms a trail of 1.5x the stock's ATR% (min 2%).
+REBOUND. EXIT (Dec 2026, EXIT_MODE "ratchet"): -10% stop checked on the
+close plus a -20% intraday backstop; at +15% the stop locks +9% and a 3x ATR
+trail below the highest close takes over; max 45 trading days, 60 once +15%
+is reached (see the settings block and research/exit_optimization_2026-12/).
 Each closed trade also carries two fair benchmarks: the same rupees in the
 universe's equal-weight index for the same days (alpha), and the same exit
 rule from random entry days in the same stock (the signal's timing edge).
@@ -152,6 +155,28 @@ TRAIL_MODE = "atr"
 TRAIL_PCT = 2.0                  # fixed trail, and the floor of the ATR trail
 TRAIL_ATR_MULT = 1.5
 #
+# EXIT_MODE (Dec 2026): "ratchet" is the live default; "legacy" is the
+# intraday +7%-arms-a-trail exit above (kept so older research reproduces).
+# RATCHET -- see research/exit_optimization_2026-12/ (stage 5):
+#   * -10% stop, checked on the CLOSE (sold at that close), plus a -20%
+#     intraday backstop order resting at the broker (fills at -20% or the open)
+#   * nothing is sold at a target: the first time the HIGH reaches +15%, the
+#     stop jumps to +9% (checked on the close) and a trail of 3x the stock's
+#     entry-day ATR% (min 2%) below the highest CLOSE takes over
+#   * time limit: 45 trading days if never armed, 60 once armed
+# Rs 10L budget, 2022-07 -> 2026-12: avg +6.0%/trade (legacy +2.2%), +1.6%
+# even without the best 5% of trades (legacy -0.0%), P&L Rs 21.8L (16.5L).
+EXIT_MODE = "ratchet"
+RATCHET_ARM_PCT = 15.0
+RATCHET_LOCK_PCT = 9.0
+RATCHET_TRAIL_ATR = 3.0
+RATCHET_TRAIL_MIN = 2.0
+RATCHET_ATR_FALLBACK = 4.0       # ATR% used if the entry day's ATR is missing
+RATCHET_MAX_DAYS = 45            # never reached +15%
+RATCHET_WINNER_DAYS = 60         # reached +15%
+HARD_STOP_PCT = 10.0
+BACKSTOP_PCT = 20.0
+#
 # Combined REBOUND is OFF, matching production (Combined.py REBOUND_ENABLED =
 # False): in 2026 it did worse than random entries (-1.29% vs +0.84%/trade).
 # Research scripts that reproduce older studies switch it back on.
@@ -169,11 +194,48 @@ SPLIT_DROP, SPLIT_JUMP = 0.60, 1.80
 SPLIT_AFTER_BARS = 252
 ARTIFACTS = []          # filled by collect_*(): dicts for the dashboard
 
-EXIT_LABEL = {
+EXIT_LABEL = {              # 3-bucket summary kept for older dashboards/research
     "trail_stop": "success",
+    "profit_lock": "success",
     "hard_stop_10pct": "failure_1",
+    "backstop_20pct": "failure_1",
     "day30_time": "failure_2",
+    "time_exit": "failure_2",
 }
+# Exit buckets shown on the dashboard, by how the trade actually ended
+EXIT_BUCKETS = [
+    ("trail_stop", "Trailing stop (ran past +15%)"),
+    ("profit_lock", "Profit lock (+9% after reaching +15%)"),
+    ("time_exit", "Time limit (45d / 60d)"),
+    ("day30_time", "30-day timeout (old exit)"),
+    ("hard_stop_10pct", "Stop loss (−10% on close)"),
+    ("backstop_20pct", "Backstop (−20% intraday)"),
+]
+
+
+def trail_pct_for(atr_pct):
+    """Trail width (%) for a position, from the entry day's ATR%."""
+    if EXIT_MODE == "ratchet":
+        a = atr_pct if not np.isnan(atr_pct) else RATCHET_ATR_FALLBACK
+        return max(RATCHET_TRAIL_MIN, RATCHET_TRAIL_ATR * a)
+    if TRAIL_MODE == "atr" and not np.isnan(atr_pct):
+        return max(TRAIL_PCT, TRAIL_ATR_MULT * atr_pct)
+    return TRAIL_PCT
+
+
+def max_days():
+    return max(RATCHET_MAX_DAYS, RATCHET_WINNER_DAYS) if EXIT_MODE == "ratchet" else MAX_HOLD
+
+
+def exit_rule_text():
+    if EXIT_MODE == "ratchet":
+        return (f"−{HARD_STOP_PCT:g}% stop checked on the close (−{BACKSTOP_PCT:g}% intraday backstop) · "
+                f"at +{RATCHET_ARM_PCT:g}% the stop locks +{RATCHET_LOCK_PCT:g}% and a trail of "
+                f"{RATCHET_TRAIL_ATR:g}x ATR below the highest close takes over · "
+                f"max {RATCHET_MAX_DAYS} trading days, {RATCHET_WINNER_DAYS} once +{RATCHET_ARM_PCT:g}% is reached")
+    trail = (f"a trail of {TRAIL_ATR_MULT:g}x ATR (min {TRAIL_PCT:g}%)" if TRAIL_MODE == "atr"
+             else f"a {TRAIL_PCT:g}% trail")
+    return f"+{ARM_PCT:g}% arms {trail} · −10% hard stop · {MAX_HOLD}-trading-day timeout"
 
 
 def charges_rs(buy_value, sell_value):
@@ -194,12 +256,74 @@ def _locked_up(o, h, l, c, j):
     return CIRCUIT_LOCKS and j > 0 and h[j] == l[j] and c[j] > c[j - 1]
 
 
+def simulate_ratchet(o, h, l, c, dates, entry_idx, entry_price, trail_pct):
+    """Ratchet exit (EXIT_MODE "ratchet", see settings). Close-based stop/lock/
+    trail sell at that day's close; the -20% backstop is a resting order (fills
+    at its level, or the open on a gap). A lower-circuit-locked day can't sell:
+    the exit waits for the next unlocked open. Returns the live open-position
+    state if it can't resolve yet."""
+    n = len(c)
+    tw = trail_pct / 100
+    stop = entry_price * (1 - HARD_STOP_PCT / 100)
+    lock_lvl = entry_price * (1 + RATCHET_LOCK_PCT / 100)
+    arm_lvl = entry_price * (1 + RATCHET_ARM_PCT / 100)
+    backstop = entry_price * (1 - BACKSTOP_PCT / 100)
+    armed, peak, pending = False, entry_price, None
+    k = 0
+    while True:
+        k += 1
+        j = entry_idx + k
+        if j >= n:
+            last = n - 1
+            return dict(status="open", days_held=last - entry_idx, mark_date=dates[last],
+                        mark_price=c[last], trailing_active=armed, peak=peak,
+                        stop_level=max(stop, peak * (1 - tw)) if armed else stop,
+                        exit_blocked=pending is not None)
+        locked = _locked_down(o, h, l, c, j)
+        if pending is not None:
+            if locked:
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j], exit_price=o[j],
+                        exit_reason=pending, circuit_delayed=True)
+        if l[j] <= backstop:
+            if locked:
+                pending = "backstop_20pct"
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j],
+                        exit_price=min(backstop, o[j]) if GAP_AWARE_STOPS else backstop,
+                        exit_reason="backstop_20pct", circuit_delayed=False)
+        tlev = peak * (1 - tw) if armed else -np.inf
+        if c[j] <= max(stop, tlev):
+            reason = ("trail_stop" if tlev > stop else
+                      "profit_lock" if stop > entry_price else "hard_stop_10pct")
+            if locked:
+                pending = reason
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j], exit_price=c[j],
+                        exit_reason=reason, circuit_delayed=False)
+        if not armed and h[j] >= arm_lvl:
+            armed, peak = True, c[j]
+        elif armed and c[j] > peak:
+            peak = c[j]
+        if h[j] >= arm_lvl:
+            stop = max(stop, lock_lvl)
+        if k >= (RATCHET_WINNER_DAYS if armed else RATCHET_MAX_DAYS):
+            if locked:
+                pending = "time_exit"
+                continue
+            return dict(status="closed", exit_day=k, exit_date=dates[j], exit_price=c[j],
+                        exit_reason="time_exit", circuit_delayed=False)
+
+
 def simulate_live(o, h, l, c, dates, entry_idx, entry_price, trail_pct=None):
-    """User's exit rule: +7% arms a 2% trailing stop, else -10% hard stop,
+    """Dispatches on EXIT_MODE; below is the LEGACY exit. User's exit rule: +7% arms a 2% trailing stop, else -10% hard stop,
     else 30-trading-day timeout -- with realistic fills (gap-through stops
     fill at the open; lower-circuit-locked days can't sell). Walks as far as
     data allows; if it can't resolve yet, returns the live open-position
     state instead."""
+    if EXIT_MODE == "ratchet":
+        return simulate_ratchet(o, h, l, c, dates, entry_idx, entry_price,
+                                trail_pct if trail_pct is not None else trail_pct_for(np.nan))
     n = len(c)
     keep = 1 - (TRAIL_PCT if trail_pct is None else trail_pct) / 100
     armed, peak = False, entry_price
@@ -411,11 +535,8 @@ def run_book(stocks, start_date=None, max_open="default", priority=None, entry_m
             if not entry_price > 0:
                 continue
             entry_date = pd.Timestamp(s["dates"][entry_idx])
-            trail = TRAIL_PCT
-            if TRAIL_MODE == "atr" and not np.isnan(s["atr_pct"][i]):
-                trail = max(TRAIL_PCT, TRAIL_ATR_MULT * s["atr_pct"][i])
             res = simulate_live(s["o"], s["h"], s["l"], s["c"], s["dates"], entry_idx, entry_price,
-                                trail_pct=trail)
+                                trail_pct=trail_pct_for(s["atr_pct"][i]))
             key = (s["universe"], s["name"])
             if res["status"] == "closed":
                 gross_pct = (res["exit_price"] / entry_price - 1) * 100
@@ -680,6 +801,13 @@ def build_summary(closed, openp, start_date, end_date, pending=(), skipped=()):
         pct_failure_1=(round(bucket_n["failure_1"] / n_closed * 100, 1) if n_closed else 0.0),
         pct_failure_2=(round(bucket_n["failure_2"] / n_closed * 100, 1) if n_closed else 0.0),
         n_success=bucket_n["success"], n_failure_1=bucket_n["failure_1"], n_failure_2=bucket_n["failure_2"],
+        exit_buckets=[dict(key=key, label=label, n=len(g),
+                           pct=round(len(g) / n_closed * 100, 1),
+                           avg_ret_pct=round(float(np.mean([t["ret_pct"] for t in g])), 2),
+                           win_pct=round(sum(1 for t in g if t["ret_pct"] > 0) / len(g) * 100, 1),
+                           pnl_rs=round(sum(t["pnl_rs"] for t in g), 2))
+                      for key, label in EXIT_BUCKETS
+                      for g in [[t for t in closed if t["exit_reason"] == key]] if g],
         # live-realism bookkeeping
         charges_paid_rs=round(sum(t["charges_rs"] for t in closed), 2),
         gross_realized_pnl_rs=round(realized + sum(t["charges_rs"] for t in closed), 2),
@@ -726,17 +854,15 @@ def _random_entry_net(stock, start_date, seed_key, draws=20):
     signal timing. Seeded per trade so the number is stable run to run."""
     dates = stock["dates"]
     lo = int(np.searchsorted(dates, np.datetime64(pd.Timestamp(start_date))))
-    hi = len(stock["c"]) - MAX_HOLD - 2
+    hi = len(stock["c"]) - max_days() - 2
     if hi - lo < 5:
         return None
     rng = np.random.default_rng(zlib.crc32(seed_key.encode()))
     vals = []
     for i in rng.choice(np.arange(lo, hi), size=min(draws, hi - lo), replace=False):
-        trail = TRAIL_PCT
-        if TRAIL_MODE == "atr" and not np.isnan(stock["atr_pct"][i]):
-            trail = max(TRAIL_PCT, TRAIL_ATR_MULT * stock["atr_pct"][i])
         e = stock["c"][i]
-        res = simulate_live(stock["o"], stock["h"], stock["l"], stock["c"], dates, i, e, trail_pct=trail)
+        res = simulate_live(stock["o"], stock["h"], stock["l"], stock["c"], dates, i, e,
+                            trail_pct=trail_pct_for(stock["atr_pct"][i]))
         if res["status"] == "closed":
             sv = TRADE_SIZE * res["exit_price"] / e
             vals.append((sv - TRADE_SIZE - charges_rs(TRADE_SIZE, sv)) / TRADE_SIZE * 100)
@@ -806,8 +932,7 @@ def build_view(stocks, c_series, s_series, start_date):
         "trade_size": TRADE_SIZE,
         "realism": dict(entry_mode=ENTRY_MODE, max_open_positions=MAX_OPEN_POSITIONS,
                         max_capital_rs=MAX_CAPITAL_RS, priority=PRIORITY,
-                        exit=(f"+{ARM_PCT:g}% arms a trail of {TRAIL_ATR_MULT:g}x ATR (min {TRAIL_PCT:g}%)"
-                              if TRAIL_MODE == "atr" else f"+{ARM_PCT:g}% arms a {TRAIL_PCT:g}% trail"),
+                        exit=exit_rule_text(), exit_mode=EXIT_MODE,
                         combined_rebound=COMBINED_REBOUND, gap_aware_stops=True, circuit_locks=True,
                         charges="delivery: STT 0.1% each side, stamp 0.015% buy, NSE txn + SEBI + GST, "
                                 f"DP Rs{DP_CHARGE_PER_SELL}/sell, brokerage Rs{BROKERAGE_PER_ORDER:g}/order"),

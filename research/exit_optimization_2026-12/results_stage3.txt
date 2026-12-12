@@ -1,0 +1,93 @@
+=== 0. Reference rules, Rs 10L budget, 2022-07 -> 2026-12 ===
+                                                  n   avg   med    win   hold  pnl_L    roc  loss_avg  loser_days  win_avg  big_share  avg2022  avg2023  avg2024  avg2025  avg2026
+rule                                                                                                                                                                              
+CURRENT dry-run exit                           3686  2.24  0.83  53.80  12.31  16.54  45.92     -8.13        10.5    11.15       8.19     1.69     4.77     2.37     0.14     2.43
+PREVIOUS rec: 2xATR close, floor +10->+5, 30d  2745  3.82  2.28  57.12  17.66  20.95  54.47     -9.65        14.3    13.92      12.86     1.95     8.62     4.00     0.94     3.38
+
+=== 1. Top 15 by avg net % per trade (full period - optimistic, in-sample) ===
+                                                                                                 n   avg   med    win   hold  pnl_L    roc  loss_avg  loser_days  win_avg  big_share  avg2022  avg2023  avg2024  avg2025  avg2026
+rule                                                                                                                                                                                                                             
+cut d5<-5 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none               1394  8.58 -5.43  38.95  36.95  23.93  58.54     -9.21       20.35    36.47      19.37     2.47    29.74     8.12     3.12     3.27
+cut d3<-5 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none               1399  8.32 -5.38  38.46  36.87  23.29  56.88     -9.17       21.12    36.31      19.30     1.88    29.81     9.14     1.84     3.28
+cut none | flat none | trail 3xATR | armed hold 90 | floor none | tighten none                1322  8.29 -4.47  39.86  39.00  21.91  53.54     -9.64       23.75    35.33      19.82     2.02    31.38     6.41     2.17     3.61
+cut d5<-3 | flat no+7 by d20 | trail 3xATR | armed hold 90 | floor none | tighten none        1583  8.01 -4.33  35.44  32.28  25.36  62.54     -7.91       16.83    37.02      17.69     2.37    24.71     8.01     2.54     5.01
+cut d5<-5 | flat no+7 by d20 | trail 3xATR | armed hold 90 | floor none | tighten none        1487  7.97 -4.51  38.06  34.51  23.70  58.19     -8.56       18.82    34.87      18.22     2.16    26.18     7.97     2.34     3.59
+cut none | flat no+7 by d20 | trail 3xATR | armed hold 90 | floor none | tighten none         1429  7.86 -3.98  39.96  36.00  22.46  55.02     -9.21       20.54    33.51      18.61     2.62    28.00     6.37     1.93     3.87
+cut d5<-3 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none               1488  7.81 -4.52  35.82  34.56  23.24  56.95     -8.34       18.28    36.75      18.01     2.74    27.24     8.22     2.15     2.54
+cut none | flat no+5 by d10 | trail 3xATR | armed hold 90 | floor none | tighten none         1536  7.79 -3.44  37.50  33.30  23.94  58.96     -8.19       18.20    34.43      16.99     1.84    25.89     8.61     2.33     2.95
+cut none | flat no+5 by d15 | trail 3xATR | armed hold 90 | floor none | tighten none         1448  7.73 -4.04  37.98  35.51  22.39  54.87     -8.82       20.23    34.76      18.09     2.48    27.67     7.50     1.10     3.67
+cut d3<-5 | flat no+5 by d15 | trail 3xATR | armed hold 90 | floor none | tighten none        1503  7.67 -4.70  36.26  34.15  23.05  56.58     -8.46       18.87    36.02      17.43     1.69    27.29     7.73     1.92     3.71
+cut d5<-5 | flat no+5 by d10 | trail 3xATR | armed hold 90 | floor none | tighten none        1664  7.57 -3.87  36.36  30.73  25.20  62.09     -7.76       16.65    34.40      16.47     1.72    23.26     7.83     2.55     4.22
+cut d5<-5 | flat no+5 by d15 | trail 3xATR | armed hold 90 | floor none | tighten none        1503  7.55 -4.78  36.73  34.03  22.70  55.90     -8.46       18.67    35.14      17.90     2.32    25.26     8.11     1.92     2.95
+cut d3<-5 | flat no+7 by d20 | trail 3xATR | armed hold 90 | floor none | tighten none        1515  7.47 -4.72  37.43  33.93  22.65  55.51     -8.48       18.63    34.15      17.62     1.44    25.84     7.76     2.08     2.74
+cut d5<-5,d10<0 | flat no+7 by d20 | trail 3xATR | armed hold 90 | floor none | tighten none  1700  7.45 -3.57  32.88  29.94  25.31  62.66     -7.00       14.68    36.94      16.47     1.74    21.79     8.03     1.88     6.18
+cut d5<-5,d10<0 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none         1664  7.40 -3.70  32.57  30.66  24.64  60.84     -7.06       14.98    37.33      16.71     2.07    25.33     7.89     2.12     3.63
+
+=== 2. Which components matter? Mean over all combos sharing each setting ===
+              avg    win   hold  pnl_L    roc  loser_days
+cut                                                      
+d10<0        4.30  43.01  18.91  21.98  57.47       11.81
+d3<-5        4.38  46.87  20.84  20.82  53.05       13.48
+d5<-3        4.23  44.40  19.67  21.18  54.36       12.08
+d5<-5        4.48  46.93  20.88  21.28  54.18       13.56
+d5<-5,d10<0  4.19  41.89  18.23  22.21  58.05       10.98
+d7<0         3.91  39.88  17.69  21.23  55.85       10.54
+none         4.62  49.11  22.02  20.83  52.95       15.11 
+
+              avg    win   hold  pnl_L    roc  loser_days
+flat_                                                    
+no+5 by d10  4.16  43.98  18.56  21.66  56.59       11.48
+no+5 by d15  4.30  44.26  19.77  21.35  55.06       12.49
+no+7 by d20  4.34  44.75  19.88  21.43  55.28       12.64
+none         4.40  45.35  20.78  21.01  53.59       13.41 
+
+          avg    win   hold  pnl_L    roc  loser_days
+trail                                                
+2.5xATR  4.32  44.37  19.86  21.38  55.01       12.61
+2xATR    4.01  44.88  18.03  21.68  56.29       11.69
+3xATR    4.57  44.51  21.35  21.02  54.09       13.23 
+
+             avg    win   hold  pnl_L    roc  loser_days
+armed_hold                                              
+30          3.59  45.83  16.51  20.52  55.04       11.59
+60          4.41  44.11  20.54  21.31  54.41       12.84
+90          4.91  43.82  22.20  22.26  55.95       13.10 
+
+          avg    win   hold  pnl_L    roc  loser_days
+floor                                                
++10->+5  3.81  50.77  17.12  21.46  56.20       10.79
+none     4.79  38.41  22.37  21.27  54.06       14.23 
+
+               avg    win   hold  pnl_L    roc  loser_days
+tighten                                                   
++25->1.5xATR  3.99  44.70  18.78  20.84  53.99       12.47
+none          4.61  44.47  20.71  21.88  56.27       12.55 
+
+=== 3. Walk-forward: each year, pick the combo best on trades CLOSED before that year ===
+
+-- picking by avg --
+                                                                               picked  test_avg  test_pnl  cur_avg  cur_pnl  prev_avg  prev_pnl
+year                                                                                                                                           
+2023   cut d7<0 | flat none | trail 2xATR | armed hold 90 | floor none | tighten none     14.39     11.74     4.77     6.72      8.62      9.19
+2024   cut none | flat none | trail 3xATR | armed hold 90 | floor none | tighten none      6.41      4.01     2.37     4.67      4.00      5.53
+2025  cut d3<-5 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none      1.84      1.41     0.14     0.24      0.94      1.28
+2026  cut d5<-5 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none      3.27      1.99     2.43     3.87      3.38      3.98
+   total test P&L: picked 19.15L | current 15.51L | previous rec 19.98L;  mean test avg: picked 6.48% | current 2.43% | previous 4.23%
+
+-- picking by roc --
+                                                                                         picked  test_avg  test_pnl  cur_avg  cur_pnl  prev_avg  prev_pnl
+year                                                                                                                                                     
+2023      cut d7<0 | flat no+5 by d10 | trail 2xATR | armed hold 90 | floor none | tighten none     12.94     11.18     4.77     6.72      8.62      9.19
+2024            cut d5<-3 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none      8.22      5.46     2.37     4.67      4.00      5.53
+2025  cut d3<-5 | flat no+5 by d10 | trail 3xATR | armed hold 90 | floor +10->+5 | tighten none      0.64      0.83     0.14     0.24      0.94      1.28
+2026  cut d10<0 | flat no+5 by d10 | trail 3xATR | armed hold 90 | floor +10->+5 | tighten none      3.52      3.96     2.43     3.87      3.38      3.98
+   total test P&L: picked 21.42L | current 15.51L | previous rec 19.98L;  mean test avg: picked 6.33% | current 2.43% | previous 4.23%
+
+-- picking by pnl --
+                                                                                         picked  test_avg  test_pnl  cur_avg  cur_pnl  prev_avg  prev_pnl
+year                                                                                                                                                     
+2023             cut d7<0 | flat none | trail 2xATR | armed hold 60 | floor none | tighten none     11.89     10.94     4.77     6.72      8.62      9.19
+2024            cut d5<-3 | flat none | trail 3xATR | armed hold 90 | floor none | tighten none      8.22      5.46     2.37     4.67      4.00      5.53
+2025  cut d5<-5 | flat no+5 by d15 | trail 3xATR | armed hold 90 | floor +10->+5 | tighten none      1.14      1.34     0.14     0.24      0.94      1.28
+2026  cut d5<-5 | flat no+5 by d15 | trail 3xATR | armed hold 90 | floor +10->+5 | tighten none      3.24      3.22     2.43     3.87      3.38      3.98
+   total test P&L: picked 20.96L | current 15.51L | previous rec 19.98L;  mean test avg: picked 6.12% | current 2.43% | previous 4.23%

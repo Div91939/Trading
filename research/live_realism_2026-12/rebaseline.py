@@ -15,6 +15,7 @@ import numpy as np, pandas as pd
 import dryrun_update as D
 D.SPLIT_QUARANTINE = False   # added to the engine after this study ran
 D.COMBINED_REBOUND = True                     # engine default changed after this study ran
+D.EXIT_MODE = "legacy"                        # engine default changed after this study ran
 D.TRAIL_MODE, D.TRAIL_PCT = "fixed", 2.0      # engine default changed after this study ran
 D.TRADE_SIZE = 20000.0   # this study ran at Rs 20k/trade; the live dry run has since moved to Rs 10k
 

@@ -1,0 +1,73 @@
+stocks with volume: 131 / 131
+
+================ T12 -> lock +6, 3xATR, 60d: 10577 trades reached +12% (every fire, no budget) ================
+always BANK at that close: avg 12.24%  |  always RUN: avg 19.19%  (run better on 33% of them; median delta -4.90)
+by year (bank avg / run avg / n): {2022: (np.float64(11.13), np.float64(13.6), 534), 2023: (np.float64(11.89), np.float64(27.66), 1843), 2024: (np.float64(12.28), np.float64(18.86), 3455), 2025: (np.float64(11.85), np.float64(13.29), 2696), 2026: (np.float64(13.28), np.float64(21.38), 2049)}
+
+Avg delta (run - bank, % points) by quintile of each feature (Q1 low .. Q5 high), all years:
+                Q1    Q2     Q3    Q4     Q5
+days_to_hit   7.47  7.29   7.79  6.62   5.62
+close_gain    3.22  5.59   6.09  8.47  11.42
+close_loc     3.92  5.21   5.88  6.56  13.22
+day_ret       4.23  4.39  10.12  6.47   9.57
+vol_x        10.08  7.89   5.72  5.74   5.36
+atr           5.65  7.01   8.22  7.40   6.51
+above_ma20    2.91  6.89   6.13  6.65  12.21
+mkt20         3.62  4.23   6.81  9.76  10.37
+
+by signal: {'MOM': {'mean': 12.37, 'size': 976}, 'REBOUND': {'mean': 7.78, 'size': 5810}, 'REV': {'mean': 4.3, 'size': 3791}}
+by universe: {'combined': {'mean': 7.56, 'size': 926}, 'smallcap': {'mean': 6.9, 'size': 9651}}
+
+Top-tercile minus bottom-tercile delta, per year (sign stability):
+             2022   2023  2024   2025   2026
+days_to_hit  1.42  -5.16 -4.57   1.83  -2.42
+close_gain   3.55  16.42  3.40   3.08   5.20
+close_loc    4.34  17.51  5.27   1.90   3.67
+day_ret      2.74   7.46  1.79   2.80   3.38
+vol_x       -1.35  -3.93 -5.72   3.47 -10.59
+atr          9.79 -10.51  5.36  -1.76  11.56
+above_ma20   3.45  10.14  1.56   3.62   8.06
+mkt20        3.88   3.54 -3.52  11.72   5.13
+
+Walk-forward (rule chosen on trades whose run outcome closed before the test year):
+  2023: chose 'run if atr >= 5.66' -> test avg 17.59% | always run 27.66% | always bank 11.89%  (n=1843, ran 49%)
+  2024: chose 'always run' -> test avg 18.86% | always run 18.86% | always bank 12.28%  (n=3455, ran 100%)
+  2025: chose 'always run' -> test avg 13.29% | always run 13.29% | always bank 11.85%  (n=2696, ran 100%)
+  2026: chose 'always run' -> test avg 21.38% | always run 21.38% | always bank 13.28%  (n=2049, ran 100%)
+  2023-26 pooled avg per hit trade: rule 17.64% | always run 19.49% | always bank 12.29%
+
+================ T15 -> lock +9, 3xATR, 60d: 9476 trades reached +15% (every fire, no budget) ================
+always BANK at that close: avg 15.32%  |  always RUN: avg 22.40%  (run better on 34% of them; median delta -4.77)
+by year (bank avg / run avg / n): {2022: (np.float64(14.14), np.float64(17.78), 432), 2023: (np.float64(14.84), np.float64(29.66), 1702), 2024: (np.float64(15.21), np.float64(21.43), 3142), 2025: (np.float64(14.81), np.float64(16.77), 2364), 2026: (np.float64(16.91), np.float64(25.65), 1836)}
+
+Avg delta (run - bank, % points) by quintile of each feature (Q1 low .. Q5 high), all years:
+                Q1    Q2     Q3     Q4     Q5
+days_to_hit   8.33  6.43   8.99   7.55   4.07
+close_gain    2.72  4.67   7.59   8.36  12.04
+close_loc     3.84  5.25   6.06   5.60  14.63
+day_ret       3.07  4.37  11.93   6.07   9.93
+vol_x        11.15  6.70   6.33   3.16   8.03
+atr           5.78  6.84   9.30   7.02   6.42
+above_ma20    2.33  5.58   7.16   7.93  12.37
+mkt20         4.75  3.16   7.14  11.41   8.90
+
+by signal: {'MOM': {'mean': 11.75, 'size': 899}, 'REBOUND': {'mean': 7.97, 'size': 5273}, 'REV': {'mean': 4.37, 'size': 3304}}
+by universe: {'combined': {'mean': 7.64, 'size': 810}, 'smallcap': {'mean': 7.02, 'size': 8666}}
+
+Top-tercile minus bottom-tercile delta, per year (sign stability):
+              2022   2023  2024  2025   2026
+days_to_hit   1.01  -3.58 -3.83  3.28  -3.22
+close_gain    4.24  14.45  4.96  3.91   7.75
+close_loc     6.75  15.02  5.63  1.99   5.28
+day_ret       3.94   8.00  2.28  4.88   4.09
+vol_x         2.88  -1.41 -6.46  5.51 -10.71
+atr          12.52 -11.04  4.61 -2.74  12.15
+above_ma20    1.54  13.30  6.72  3.59   8.90
+mkt20         1.17   2.99 -1.40  8.85   7.64
+
+Walk-forward (rule chosen on trades whose run outcome closed before the test year):
+  2023: chose 'run if atr >= 5.67' -> test avg 19.96% | always run 29.66% | always bank 14.84%  (n=1702, ran 49%)
+  2024: chose 'always run' -> test avg 21.43% | always run 21.43% | always bank 15.21%  (n=3142, ran 100%)
+  2025: chose 'always run' -> test avg 16.77% | always run 16.77% | always bank 14.81%  (n=2364, ran 100%)
+  2026: chose 'always run' -> test avg 25.65% | always run 25.65% | always bank 16.91%  (n=1836, ran 100%)
+  2023-26 pooled avg per hit trade: rule 20.79% | always run 22.62% | always bank 15.38%

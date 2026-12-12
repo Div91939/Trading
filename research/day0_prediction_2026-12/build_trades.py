@@ -20,6 +20,7 @@ D.GAP_AWARE_STOPS, D.CIRCUIT_LOCKS, D.CHARGES_ON = False, False, False
 D.SPLIT_QUARANTINE = False   # added to the engine after this study ran
 D.COMBINED_REBOUND = True                     # engine default changed after this study ran
 D.TRAIL_MODE, D.TRAIL_PCT = "fixed", 2.0      # engine default changed after this study ran
+D.EXIT_MODE = "legacy"                        # engine default changed after this study ran
 closed, _, _, _, _, _ = D.run_all(start_date="1990-01-01", max_open=None)
 T = pd.DataFrame(closed)
 T["entry_date"] = pd.to_datetime(T["entry_date"]); T["exit_date"] = pd.to_datetime(T["exit_date"])
