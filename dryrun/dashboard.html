@@ -132,7 +132,7 @@
 
   <footer>
     Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
-    REV + MOM + REBOUND only, exactly Combined.py / Smallcap.py's live thresholds ·
+    REV + MOM (REBOUND only where switched on below), exactly Combined.py / Smallcap.py's live thresholds ·
     <span id="footReb"></span> ·
     Entered the same day a signal fires, at that day's own close (live plan: scan ~15:15 IST, order before 15:30) · Rs <span id="footSize"></span>/trade, no sizing, one open position per stock at a time ·
     one shared book across both universes, <span id="footCap"></span> ·
@@ -609,7 +609,7 @@ function applyView(view){
     : `Simulated as if this had gone live on ${fmtDate(DATA.start_date)} — same rules, same realistic fills, re-derived every run`;
   document.getElementById('asof').textContent =
     `${what}. Data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. `
-    + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every REV/MOM/REBOUND fire taken`
+    + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every ${r.combined_rebound === false && r.smallcap_rebound === false ? 'REV/MOM' : 'REV/MOM/REBOUND'} fire taken`
     + (r.max_open_positions ? ` while at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} is open (${r.max_open_positions} slots; extra fires skipped, MOM first)` : ' (no position cap)')
     + `, entered ${r.entry_mode === 'next_open' ? "at the next day's open" : "at the fire day's close"}, net of charges.`;
   document.getElementById('footStart').textContent = DATA.start_date;
@@ -622,6 +622,8 @@ function applyView(view){
   document.getElementById('footReb').textContent = r.combined_rebound === false
     ? 'Combined REBOUND not taken (switched off in the live scanner too, REBOUND_ENABLED = False)'
     : "Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False)";
+  if (r.smallcap_rebound === false)
+    document.getElementById('footReb').textContent += ' · Smallcap REBOUND not taken (off in the dry run since 12 Dec 2026; Smallcap.py still alerts it)';
   const ex = DATA.data_exclusions || [];
   document.getElementById('footExcl').textContent = ex.length
     ? '· Data excluded — unadjusted stock splits in the price files (a split shows as a fake crash): '

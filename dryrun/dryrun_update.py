@@ -20,7 +20,11 @@ Scope: REV, MOM, REBOUND only (matches the research this dry run is built on
 daily_signals.yml). Combined REBOUND is NOT taken (since Dec 2026), matching
 production's REBOUND_ENABLED = False: in 2026 it did worse than random entry
 days (see research/exit_and_benchmark_2026-12/). COMBINED_REBOUND switches it
-back on for research that reproduces older studies.
+back on for research that reproduces older studies. Smallcap REBOUND is also
+NOT taken (since 12 Dec 2026, SMALLCAP_REBOUND = False): with it off the main
+book's average trade is higher (+7.50% vs +6.89%, 2022-07 -> 2026-12) and
+total P&L is about level over 2022-26 and +Rs 1.5L in 2026; this changes the
+dry run only, not Smallcap.py's alerts.
 
 ALLOCATION (Dec 2026): Rs 20k per trade, at most Rs 10 lakh open at once
 (50 slots); fires that don't fit are skipped, MOM first, then REV, then
@@ -209,6 +213,13 @@ ADDON_SKIP_LOCKED_UP = True
 # False): in 2026 it did worse than random entries (-1.29% vs +0.84%/trade).
 # Research scripts that reproduce older studies switch it back on.
 COMBINED_REBOUND = False
+#
+# Smallcap REBOUND is OFF in the dry run (12 Dec 2026). Book backtest, add-ons
+# included: 2022-07 -> 2026-12 total Rs 63.58L on vs 63.72L off (main book
+# 23.91L -> 25.17L, add-ons 39.67L -> 38.55L); 2026 alone 7.43L -> 8.91L. It
+# made money every year 2022-25 and lost only in 2026, so this is a judgment
+# call, not a clear win. Smallcap.py still sends REBOUND alerts.
+SMALLCAP_REBOUND = False
 #
 # Split artifacts: the price CSVs are appended daily and are NOT back-adjusted
 # when a stock splits, so a split shows up as a fake one-day crash. Until the
@@ -496,7 +507,7 @@ def collect_smallcap():
                 fired[i] = "REV"
             elif S.check_mom(F, i):
                 fired[i] = "MOM"
-            else:
+            elif SMALLCAP_REBOUND:
                 # check_rebound returns (bool, prob): unpack, never test the tuple
                 reb, _p = S.check_rebound(F, i)
                 if reb:
@@ -1086,7 +1097,7 @@ def build_view(stocks, c_series, s_series, start_date):
         "realism": dict(entry_mode=ENTRY_MODE, max_open_positions=MAX_OPEN_POSITIONS,
                         max_capital_rs=MAX_CAPITAL_RS, priority=PRIORITY,
                         exit=exit_rule_text(), exit_mode=EXIT_MODE,
-                        combined_rebound=COMBINED_REBOUND, gap_aware_stops=True, circuit_locks=True,
+                        combined_rebound=COMBINED_REBOUND, smallcap_rebound=SMALLCAP_REBOUND, gap_aware_stops=True, circuit_locks=True,
                         charges="delivery: STT 0.1% each side, stamp 0.015% buy, NSE txn + SEBI + GST, "
                                 f"DP Rs{DP_CHARGE_PER_SELL}/sell, brokerage Rs{BROKERAGE_PER_ORDER:g}/order"),
         "addon_rule": (f"+Rs {ADDON_SIZE:,.0f} each time a position first closes at +{ADDON_START_PCT:g}% above its first "
