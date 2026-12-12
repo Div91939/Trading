@@ -5,266 +5,493 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Signal dry run</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* Layout: top-line totals, then two universe tabs each with open positions,
-     an equity-curve sparkline, and a searchable/paginated closed-trade log */
   :root{
-    --bg:#f6f7f5; --panel:#ffffff; --panel-2:#eef1ed; --fg:#15201c; --muted:#5b6b63;
-    --border:#dbe2dc; --accent:#1f7a5c; --accent-soft:#e3f3ec;
-    --good:#1f7a5c; --bad:#b8402e; --warn:#a9722a;
-    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --bg:#0b0d12; --panel:#12151c; --panel2:#171b24; --border:#262b36;
+    --text:#e8eaef; --text-dim:#9aa2b1; --text-faint:#6b7280;
+    --accent:#5b8def; --good:#34d399; --bad:#f87171; --warn:#fbbf24;
+    --mono: 'JetBrains Mono', monospace;
   }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#0f1512; --panel:#161f1a; --panel-2:#1c2620; --fg:#e7ede9; --muted:#8aa196;
-      --border:#2a362f; --accent:#3ddc97; --accent-soft:#163227;
-      --good:#3ddc97; --bad:#ff6b57; --warn:#e0a84f; color-scheme:dark;
-    }
+  /* Dark mode, always -- no light-mode override, per explicit request. */
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+    padding:24px 16px 60px;
   }
-  :root[data-theme="dark"]{
-    --bg:#0f1512; --panel:#161f1a; --panel-2:#1c2620; --fg:#e7ede9; --muted:#8aa196;
-    --border:#2a362f; --accent:#3ddc97; --accent-soft:#163227;
-    --good:#3ddc97; --bad:#ff6b57; --warn:#e0a84f; color-scheme:dark;
-  }
-  *{box-sizing:border-box}
-  body{background:var(--bg); color:var(--fg); font-family:'Inter',system-ui,sans-serif;
-       padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px));}
-  .wrap{max-width:1100px; margin:0 auto; padding-block:28px 60px;}
-  h1{font-family:'Space Grotesk',sans-serif; font-size:1.5rem; margin:0 0 2px;}
-  .sub{color:var(--muted); font-size:0.88rem; margin:0 0 20px;}
-  .mono{font-family:var(--mono); font-variant-numeric:tabular-nums;}
-  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:22px;}
-  .card{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px;}
-  .card .label{font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;}
-  .card .val{font-size:1.35rem; font-weight:600; font-family:var(--mono); font-variant-numeric:tabular-nums;}
-  .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
-  .tabs{display:flex; gap:6px; margin-bottom:18px; border-bottom:1px solid var(--border);}
-  .tab{padding:9px 16px; cursor:pointer; font-size:0.92rem; color:var(--muted); border-bottom:2px solid transparent; font-weight:500;}
+  .wrap{max-width:1180px; margin:0 auto;}
+  h1{font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; margin:0 0 4px;}
+  .sub{color:var(--text-dim); font-size:13.5px; margin:0 0 20px; line-height:1.5;}
+  .note{color:var(--text-faint); font-size:12.5px; margin-top:6px;}
+
+  .tabs{display:flex; gap:6px; border-bottom:1px solid var(--border); margin-bottom:18px; flex-wrap:wrap;}
+  .tab{padding:9px 18px; font-size:14px; font-weight:600; color:var(--text-dim); cursor:pointer;
+       border-bottom:2px solid transparent; user-select:none;}
+  .tab:hover{color:var(--text);}
   .tab.active{color:var(--accent); border-bottom-color:var(--accent);}
-  .panel{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px;}
-  .panel h2{font-family:'Space Grotesk',sans-serif; font-size:1.05rem; margin:0 0 12px;}
-  table{width:100%; border-collapse:collapse; font-size:0.84rem;}
-  th{text-align:left; color:var(--muted); font-weight:500; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.03em;
-     padding:6px 10px; border-bottom:1px solid var(--border); white-space:nowrap;}
-  td{padding:7px 10px; border-bottom:1px solid var(--border); white-space:nowrap;}
-  tr:last-child td{border-bottom:none;}
-  .tablewrap{overflow-x:auto;}
-  .pill{display:inline-block; padding:1px 8px; border-radius:99px; font-size:0.72rem; font-weight:600;}
-  .pill.rev{background:var(--accent-soft); color:var(--accent);}
-  .pill.mom{background:#eee3c9; color:#8a6a1a;}
-  .pill.rebound{background:#e4e0f5; color:#5744b0;}
-  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .pill.mom{background:#3a3220; color:#e0b864;} :root:not([data-theme="light"]) .pill.rebound{background:#2a2645; color:#b3a7ff;} }
-  :root[data-theme="dark"] .pill.mom{background:#3a3220; color:#e0b864;}
-  :root[data-theme="dark"] .pill.rebound{background:#2a2645; color:#b3a7ff;}
+
+  .subtabs{display:flex; gap:4px; margin-bottom:16px;}
+  .subtab{padding:6px 14px; font-size:13px; font-weight:600; color:var(--text-dim); cursor:pointer;
+          border-radius:7px; background:var(--panel2); user-select:none;}
+  .subtab.active{color:#fff; background:var(--accent);}
+
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:18px;}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:13px 15px;}
+  .card .label{font-size:11px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.04em; margin-bottom:5px;}
+  .card .value{font-family:var(--mono); font-size:19px; font-weight:500;}
+  .card .value.good{color:var(--good);} .card .value.bad{color:var(--bad);}
+  .card .sub2{font-size:11px; color:var(--text-faint); margin-top:3px;}
+
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:16px;}
+  .panel h2{font-size:14.5px; font-weight:600; margin:0 0 12px;}
+  .panel h2 .tag{font-weight:500; font-size:11.5px; color:var(--text-faint); margin-left:8px;}
+
+  .stocklist{display:flex; flex-wrap:wrap; gap:6px;}
+  .pill{font-family:var(--mono); font-size:12px; padding:3px 9px; border-radius:20px; background:var(--panel2); border:1px solid var(--border);}
+  .pill.rev{border-color:#5b8def66;} .pill.mom{border-color:#fbbf2466;} .pill.rebound{border-color:#a78bfa66;}
+
+  .bucketbar{display:flex; height:22px; border-radius:6px; overflow:hidden; border:1px solid var(--border); margin-bottom:8px;}
+  .bucketbar div{height:100%;}
+  .bucketlegend{display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--text-dim);}
+  .bucketlegend .dot{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:middle;}
+
+  .baseline-compare{display:flex; gap:18px; flex-wrap:wrap; margin-bottom:10px;}
+  .bc-col{flex:1; min-width:180px;}
+  .bc-col .who{font-size:12px; color:var(--text-faint); margin-bottom:3px;}
+  .bc-col .num{font-family:var(--mono); font-size:22px; font-weight:600;}
+  .verdict{font-size:13px; padding:9px 12px; border-radius:8px; margin-top:4px;}
+  .verdict.good{background:#34d39920; color:var(--good);}
+  .verdict.bad{background:#f8717120; color:var(--bad);}
+  .verdict.flat{background:var(--panel2); color:var(--text-dim);}
+
+  table{width:100%; border-collapse:collapse; font-size:12.8px;}
+  th{text-align:left; padding:7px 9px; color:var(--text-faint); font-weight:600; font-size:11px;
+     text-transform:uppercase; letter-spacing:.03em; border-bottom:1px solid var(--border); cursor:pointer; white-space:nowrap;}
+  th:hover{color:var(--text);}
+  th.sorted{color:var(--accent);}
+  td{padding:7px 9px; border-bottom:1px solid var(--border); font-family:var(--mono); white-space:nowrap;}
+  tr:hover td{background:var(--panel2);}
+  .status-badge{font-family:'Inter',sans-serif; font-weight:600; font-size:11px; padding:2px 8px; border-radius:20px;}
+  .status-badge.open{background:#5b8def22; color:var(--accent);}
+  .status-badge.success{background:#34d39922; color:var(--good);}
+  .status-badge.failure_1{background:#f8717122; color:var(--bad);}
+  .status-badge.failure_2{background:#fbbf2422; color:var(--warn);}
+
   .controls{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
-  input,select{background:var(--panel-2); border:1px solid var(--border); color:var(--fg); border-radius:7px; padding:7px 10px; font-size:0.84rem; font-family:inherit;}
-  input[type=text]{flex:1; min-width:140px;}
-  button{background:var(--panel-2); border:1px solid var(--border); color:var(--fg); border-radius:7px; padding:7px 12px; font-size:0.84rem; cursor:pointer;}
-  button:hover{border-color:var(--accent);}
-  .pager{display:flex; align-items:center; gap:10px; margin-top:10px; font-size:0.82rem; color:var(--muted);}
-  .note{font-size:0.8rem; color:var(--muted); margin-top:4px;}
-  svg.eq{width:100%; height:140px; display:block;}
-  .legend{display:flex; gap:16px; font-size:0.78rem; color:var(--muted); margin-bottom:6px;}
-  .legend span{display:inline-flex; align-items:center; gap:5px;}
-  .dot{width:8px; height:8px; border-radius:50%;}
+  input[type=text]{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:7px;
+       padding:7px 11px; font-size:13px; font-family:'Inter',sans-serif; outline:none; flex:1; min-width:160px;}
+  select{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:7px;
+       padding:7px 10px; font-size:13px; font-family:'Inter',sans-serif;}
+  .tablewrap{overflow-x:auto;}
+  .pager{display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:12.5px; color:var(--text-dim);}
+  .pager button{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:6px;
+       padding:5px 11px; cursor:pointer; font-size:12.5px;}
+  .pager button:disabled{opacity:.4; cursor:default;}
+
+  .chartgrid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media (max-width:760px){ .chartgrid{grid-template-columns:1fr;} }
+  .barchart .bar-row{display:flex; align-items:center; gap:8px; margin-bottom:4px;}
+  .barchart .bar-label{width:62px; font-size:11px; color:var(--text-faint); font-family:var(--mono); flex-shrink:0;}
+  .barchart .bar-track{flex:1; height:16px; background:var(--panel2); border-radius:3px; position:relative; overflow:hidden;}
+  .barchart .bar-fill{height:100%; border-radius:3px;}
+  .barchart .bar-val{width:70px; text-align:right; font-size:11px; font-family:var(--mono); color:var(--text-dim); flex-shrink:0;}
+
+  footer{margin-top:28px; color:var(--text-faint); font-size:11.5px; line-height:1.6;}
 </style>
 </head>
 <body>
-
 <div class="wrap">
   <h1>Signal dry run</h1>
-  <p class="sub" id="asof">Paper trading only — no real orders placed. Rule: enter on every REV / MOM / REBOUND fire, Rs20,000/trade, no sizing, one open position per stock. Exit: +7% arms a 2% trailing stop, else −10% hard stop, else 30-day timeout.</p>
+  <p class="sub" id="asof">Loading…</p>
 
-  <div class="cards" id="grandCards"></div>
-
-  <div class="tabs" role="tablist">
+  <div class="tabs" role="tablist" id="uniTabs">
     <div class="tab active" role="tab" aria-selected="true" tabindex="0" data-uni="combined">Combined</div>
     <div class="tab" role="tab" aria-selected="false" tabindex="0" data-uni="smallcap">Smallcap</div>
+    <div class="tab" role="tab" aria-selected="false" tabindex="0" data-uni="total">Total</div>
   </div>
 
-  <div id="uniContent"></div>
+  <div class="subtabs" role="tablist" id="subTabs">
+    <div class="subtab active" role="tab" aria-selected="true" tabindex="0" data-sub="overview">Overview</div>
+    <div class="subtab" role="tab" aria-selected="false" tabindex="0" data-sub="deals">Deals</div>
+  </div>
+
+  <div id="content"></div>
+
+  <footer>
+    Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
+    REV + MOM + REBOUND only, exactly Combined.py / Smallcap.py's live thresholds ·
+    Combined REBOUND is tracked here even though it's switched off in the live scanner (REBOUND_ENABLED = False) ·
+    Rs 20,000/trade, no sizing, one open position per stock at a time ·
+    exit rule: +7% arms a 2% trailing stop (floor ≈ +4.86%) · −10% hard stop · 30-trading-day timeout ·
+    Baseline = equal-weighted buy-and-hold of every stock in that universe, anchored at the first close
+    on/after the start date · capital-deployed and CAGR use a calendar-day position count, an approximation,
+    not an exact daily ledger · pure simulation, no broker, no transaction costs or slippage.
+  </footer>
 </div>
 
 <script src="dashboard_data.js"></script>
 <script>
 let DATA = null;
-let state = { uni: 'combined', page: 0, pageSize: 25, search: '', signalFilter: 'ALL', sort: 'entry_date_desc' };
+const state = { uni: 'combined', sub: 'overview', search: '', statusFilter: 'all', sortKey: 'entry_date', sortDir: -1, page: 0 };
+const PAGE_SIZE = 25;
 
-function fmtRs(n){
-  const sign = n < 0 ? '−' : '';
-  return sign + 'Rs ' + Math.abs(Math.round(n)).toLocaleString('en-IN');
-}
-function pctClass(n){ return n > 0 ? 'good' : (n < 0 ? 'bad' : ''); }
+const fmtRs = (n) => {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const neg = n < 0; n = Math.abs(Math.round(n));
+  return (neg ? '−' : '') + 'Rs ' + n.toLocaleString('en-IN');
+};
+const fmtPct = (n, d=2) => (n === null || n === undefined || isNaN(n)) ? '—' : (n>=0?'+':'') + n.toFixed(d) + '%';
+const pctClass = (n) => (n === null || n === undefined) ? '' : (n >= 0 ? 'good' : 'bad');
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
 function signalPill(sig){
-  const cls = sig === 'REV' ? 'rev' : (sig === 'MOM' ? 'mom' : 'rebound');
+  const cls = sig === 'REV' ? 'rev' : sig === 'MOM' ? 'mom' : 'rebound';
   return `<span class="pill ${cls}">${sig}</span>`;
 }
-
-function renderGrandCards(){
-  const g = DATA.grand_total;
-  const cards = [
-    ['Realized P&L', fmtRs(g.realized_pnl_rs), pctClass(g.realized_pnl_rs)],
-    ['Unrealized P&L', fmtRs(g.unrealized_pnl_rs), pctClass(g.unrealized_pnl_rs)],
-    ['Total P&L', fmtRs(g.total_pnl_rs), pctClass(g.total_pnl_rs)],
-    ['Capital deployed now', fmtRs(g.capital_deployed_now_rs), ''],
-    ['Trades closed / open', `${g.trades_closed} / ${g.trades_open}`, ''],
-    ['Win rate', g.win_rate_pct.toFixed(1) + '%', ''],
-  ];
-  document.getElementById('grandCards').innerHTML = cards.map(([label,val,cls]) =>
-    `<div class="card"><div class="label">${label}</div><div class="val ${cls}">${val}</div></div>`
-  ).join('');
+function statusBadge(deal){
+  if (deal.status === 'open') return `<span class="status-badge open">Open</span>`;
+  const r = deal.exit_reason;
+  const label = r === 'trail_stop' ? 'Success' : r === 'hard_stop_10pct' ? 'Failure 1' : 'Failure 2';
+  const cls = r === 'trail_stop' ? 'success' : r === 'hard_stop_10pct' ? 'failure_1' : 'failure_2';
+  return `<span class="status-badge ${cls}">${label}</span>`;
 }
 
-function drawEquityCurve(curve){
-  if (!curve || curve.length === 0) return '<p class="note">No closed trades yet.</p>';
-  const w = 1000, h = 130, padL = 46, padR = 10, padT = 10, padB = 20;
-  const vals = curve.map(d => d.cum_pnl);
-  const minV = Math.min(0, ...vals), maxV = Math.max(0, ...vals);
-  const range = (maxV - minV) || 1;
-  const n = curve.length;
-  const x = i => padL + (i/(n-1 || 1)) * (w - padL - padR);
-  const y = v => padT + (1 - (v - minV)/range) * (h - padT - padB);
-  let path = curve.map((d,i) => `${i===0?'M':'L'}${x(i).toFixed(1)},${y(d.cum_pnl).toFixed(1)}`).join(' ');
-  const zeroY = y(0).toFixed(1);
-  const areaPath = path + ` L${x(n-1).toFixed(1)},${zeroY} L${x(0).toFixed(1)},${zeroY} Z`;
-  const last = vals[vals.length-1];
-  const color = last >= 0 ? 'var(--good)' : 'var(--bad)';
-  const labelMax = fmtRs(maxV), labelMin = fmtRs(minV);
-  return `<svg class="eq" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <line x1="${padL}" y1="${zeroY}" x2="${w-padR}" y2="${zeroY}" stroke="var(--border)" stroke-width="1"/>
-    <path d="${areaPath}" fill="${color}" opacity="0.12" stroke="none"/>
+function renderTopCards(block){
+  const s = block.summary;
+  const cards = [
+    ['Open trades', s.trades_open + (s.trades_open ? ` (${esc(s.open_stock_names.slice(0,3).join(', '))}${s.open_stock_names.length>3?' +'+(s.open_stock_names.length-3):''})` : ''), ''],
+    ['Capital deployed now', fmtRs(s.capital_deployed_now_rs), ''],
+    ['Capital deployed all-time', fmtRs(s.capital_deployed_all_time_rs), 'recycled across ' + (s.trades_closed+s.trades_open) + ' entries'],
+    ['Realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
+    ['Unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
+    ['Total P&L', fmtRs(s.total_pnl_rs), pctClass(s.total_pnl_rs)],
+    ['CAGR', s.cagr_pct===null ? '—' : fmtPct(s.cagr_pct,1), pctClass(s.cagr_pct), s.cagr_pct===null?'insufficient data yet':`on avg ${fmtRs(s.avg_capital_deployed_rs)} deployed`],
+    ['Avg / median return per trade', fmtPct(s.avg_return_pct)+' / '+fmtPct(s.median_return_pct), pctClass(s.avg_return_pct)],
+    ['Total return %', fmtPct(s.total_return_pct,1), pctClass(s.total_return_pct), 'sum of closed-trade returns'],
+    ['Avg P&L per deal', fmtRs(s.avg_pnl_per_deal_rs), pctClass(s.avg_pnl_per_deal_rs)],
+    ['Avg / median holding days', (s.avg_hold_days??'—')+' / '+(s.median_hold_days??'—'), ''],
+    ['Win rate', s.trades_closed ? s.win_rate_pct.toFixed(1)+'%' : '—', pctClass(s.win_rate_pct-50)],
+  ];
+  return `<div class="cards">${cards.map(([label,val,cls,sub2])=>`
+    <div class="card"><div class="label">${label}</div><div class="value ${cls||''}">${val}</div>${sub2?`<div class="sub2">${sub2}</div>`:''}</div>
+  `).join('')}</div>`;
+}
+
+function renderBuckets(block){
+  const s = block.summary;
+  if (!s.trades_closed) return `<div class="panel"><h2>Success / Failure split</h2><p class="note">No closed trades yet.</p></div>`;
+  return `
+  <div class="panel">
+    <h2>Success / Failure split <span class="tag">of ${s.trades_closed} closed trades</span></h2>
+    <div class="bucketbar">
+      <div style="width:${s.pct_success}%; background:var(--good)"></div>
+      <div style="width:${s.pct_failure_1}%; background:var(--bad)"></div>
+      <div style="width:${s.pct_failure_2}%; background:var(--warn)"></div>
+    </div>
+    <div class="bucketlegend">
+      <span><span class="dot" style="background:var(--good)"></span>Success (+7% trail hit) — ${s.pct_success}% (${s.n_success})</span>
+      <span><span class="dot" style="background:var(--bad)"></span>Failure 1 (−10% stop) — ${s.pct_failure_1}% (${s.n_failure_1})</span>
+      <span><span class="dot" style="background:var(--warn)"></span>Failure 2 (30-day timeout) — ${s.pct_failure_2}% (${s.n_failure_2})</span>
+    </div>
+  </div>`;
+}
+
+function renderBaseline(block){
+  const b = block.baseline, s = block.summary;
+  if (!b.stocks_used) return `<div class="panel"><h2>Vs. buying and forgetting</h2><p class="note">No baseline data yet.</p></div>`;
+  const stratCagr = s.cagr_pct, baseCagr = b.cagr_pct;
+  let verdict = 'flat', verdictText = 'Not enough history yet to say either way.';
+  if (stratCagr !== null && baseCagr !== null) {
+    const diff = stratCagr - baseCagr;
+    if (Math.abs(diff) < 1) { verdict='flat'; verdictText = `Roughly tied with buy-and-hold (${diff>=0?'+':''}${diff.toFixed(1)}pp CAGR).`; }
+    else if (diff > 0) { verdict='good'; verdictText = `Beating buy-and-hold by ${diff.toFixed(1)} percentage points of CAGR.`; }
+    else { verdict='bad'; verdictText = `Trailing buy-and-hold by ${Math.abs(diff).toFixed(1)} percentage points of CAGR.`; }
+  }
+  return `
+  <div class="panel">
+    <h2>Vs. buying and forgetting <span class="tag">equal-weight basket of ${b.stocks_used} stocks, same start date</span></h2>
+    <div class="baseline-compare">
+      <div class="bc-col"><div class="who">Strategy — total return</div><div class="num ${pctClass(s.total_pnl_rs)}">${s.avg_capital_deployed_rs>0?fmtPct((s.total_pnl_rs/s.avg_capital_deployed_rs*100),1):'—'}</div></div>
+      <div class="bc-col"><div class="who">Buy &amp; hold — total return</div><div class="num ${pctClass(b.total_return_pct)}">${fmtPct(b.total_return_pct,1)}</div></div>
+      <div class="bc-col"><div class="who">Strategy — CAGR</div><div class="num ${pctClass(stratCagr)}">${stratCagr===null?'—':fmtPct(stratCagr,1)}</div></div>
+      <div class="bc-col"><div class="who">Buy &amp; hold — CAGR</div><div class="num ${pctClass(baseCagr)}">${fmtPct(baseCagr,1)}</div></div>
+    </div>
+    <div class="verdict ${verdict}">${verdictText}</div>
+  </div>`;
+}
+
+function renderSignalBreakdown(block){
+  const rows = block.signal_breakdown;
+  if (!rows.length) return '';
+  const maxAbs = Math.max(...rows.map(r=>Math.abs(r.avg_return_pct)), 1);
+  return `
+  <div class="panel">
+    <h2>By signal</h2>
+    <div class="barchart">
+      ${rows.map(r=>{
+        const w = Math.min(100, Math.abs(r.avg_return_pct)/maxAbs*100);
+        const color = r.avg_return_pct>=0 ? 'var(--good)' : 'var(--bad)';
+        return `<div class="bar-row">
+          <div class="bar-label">${r.signal}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${w}%; background:${color}"></div></div>
+          <div class="bar-val">${fmtPct(r.avg_return_pct)} (n=${r.n}, ${r.win_rate_pct}%)</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+function svgLineChart(points, {width=540, height=160, color='#5b8def', fill=true, zeroLine=false} = {}){
+  if (!points.length) return '<p class="note">Not enough data yet.</p>';
+  const pad = 28;
+  const xs = points.map((_,i)=>i);
+  const ys = points.map(p=>p.y);
+  const minY = Math.min(0, ...ys), maxY = Math.max(0, ...ys);
+  const range = (maxY - minY) || 1;
+  const xScale = i => pad + (i/(Math.max(points.length-1,1))) * (width - pad*2);
+  const yScale = v => height - pad - ((v - minY)/range) * (height - pad*2);
+  const path = points.map((p,i)=> `${i===0?'M':'L'} ${xScale(i).toFixed(1)} ${yScale(p.y).toFixed(1)}`).join(' ');
+  const area = `${path} L ${xScale(points.length-1).toFixed(1)} ${yScale(minY).toFixed(1)} L ${xScale(0).toFixed(1)} ${yScale(minY).toFixed(1)} Z`;
+  const zeroY = yScale(0);
+  const labelEvery = Math.max(1, Math.ceil(points.length/6));
+  const labels = points.map((p,i)=> i % labelEvery === 0 || i===points.length-1 ? `<text x="${xScale(i)}" y="${height-8}" font-size="9" fill="var(--text-faint)" text-anchor="middle">${esc(p.x)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:${width}px">
+    ${zeroLine ? `<line x1="${pad}" y1="${zeroY}" x2="${width-pad}" y2="${zeroY}" stroke="var(--border)" stroke-dasharray="3,3"/>` : ''}
+    ${fill ? `<path d="${area}" fill="${color}22"/>` : ''}
     <path d="${path}" fill="none" stroke="${color}" stroke-width="2"/>
-    <circle cx="${x(n-1)}" cy="${y(last)}" r="3.5" fill="${color}"/>
-    <text x="4" y="${y(maxV)+4}" font-size="10" fill="var(--muted)" font-family="monospace">${labelMax}</text>
-    <text x="4" y="${y(minV)+4}" font-size="10" fill="var(--muted)" font-family="monospace">${labelMin}</text>
+    ${labels}
   </svg>`;
 }
 
-function filteredClosed(uni){
-  let rows = DATA[uni].closed;
-  if (state.signalFilter !== 'ALL') rows = rows.filter(r => r.signal === state.signalFilter);
-  if (state.search.trim()) {
-    const q = state.search.trim().toUpperCase();
-    rows = rows.filter(r => r.stock.toUpperCase().includes(q));
+function svgCompareChart(stratPts, basePts, width=540, height=170){
+  const all = [...stratPts, ...basePts].map(p=>p.y);
+  if (!all.length) return '<p class="note">Not enough data yet.</p>';
+  const pad = 28;
+  const n = Math.max(stratPts.length, basePts.length, 1);
+  const minY = Math.min(0, ...all), maxY = Math.max(0, ...all);
+  const range = (maxY - minY) || 1;
+  const xScale = i => pad + (i/(Math.max(n-1,1))) * (width - pad*2);
+  const yScale = v => height - pad - ((v - minY)/range) * (height - pad*2);
+  const mkPath = pts => pts.map((p,i)=> `${i===0?'M':'L'} ${xScale(i).toFixed(1)} ${yScale(p.y).toFixed(1)}`).join(' ');
+  const labelEvery = Math.max(1, Math.ceil(n/6));
+  const labelSrc = stratPts.length >= basePts.length ? stratPts : basePts;
+  const labels = labelSrc.map((p,i)=> i % labelEvery === 0 || i===labelSrc.length-1 ? `<text x="${xScale(i)}" y="${height-6}" font-size="9" fill="var(--text-faint)" text-anchor="middle">${esc(p.x)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:${width}px">
+    <line x1="${pad}" y1="${yScale(0)}" x2="${width-pad}" y2="${yScale(0)}" stroke="var(--border)" stroke-dasharray="3,3"/>
+    <path d="${mkPath(basePts)}" fill="none" stroke="var(--text-faint)" stroke-width="2" stroke-dasharray="5,3"/>
+    <path d="${mkPath(stratPts)}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>
+    ${labels}
+  </svg>
+  <div style="display:flex; gap:16px; font-size:12px; color:var(--text-dim); margin-top:6px;">
+    <span><span style="display:inline-block;width:14px;height:2px;background:var(--accent);vertical-align:middle;margin-right:5px;"></span>Strategy (return on avg capital deployed)</span>
+    <span><span style="display:inline-block;width:14px;height:2px;background:var(--text-faint);vertical-align:middle;margin-right:5px;border-top:2px dashed var(--text-faint);"></span>Buy &amp; hold basket</span>
+  </div>`;
+}
+
+function barChart(rows, key, labelKey, {width=540, barHeight=18, color='var(--accent)', negColor='var(--bad)', colorFn=null} = {}){
+  if (!rows.length) return '<p class="note">Not enough data yet.</p>';
+  const maxAbs = Math.max(...rows.map(r=>Math.abs(r[key])), 1);
+  return `<div class="barchart">${rows.map(r=>{
+    const v = r[key];
+    const w = Math.min(100, Math.abs(v)/maxAbs*100);
+    const c = colorFn ? colorFn(r) : (v>=0 ? color : negColor);
+    return `<div class="bar-row">
+      <div class="bar-label">${esc(r[labelKey])}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${w}%; background:${c}"></div></div>
+      <div class="bar-val">${typeof v==='number' && key.includes('pnl') ? fmtRs(v) : v}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderMonthlyCharts(block){
+  const monthly = block.monthly;
+  if (!monthly.length) return `<div class="panel"><h2>Month-wise</h2><p class="note">No closed trades yet.</p></div>`;
+  return `
+  <div class="panel">
+    <h2>Month-wise P&amp;L &amp; trade count</h2>
+    <div class="chartgrid">
+      <div><div class="note" style="margin-bottom:6px">P&amp;L (Rs)</div>${barChart(monthly,'pnl_rs','month')}</div>
+      <div><div class="note" style="margin-bottom:6px">Trades closed</div>${barChart(monthly,'trades','month',{color:'var(--accent)',negColor:'var(--accent)'})}</div>
+    </div>
+  </div>`;
+}
+
+function renderDistributions(deals){
+  const closed = deals.filter(d=>d.status==='closed');
+  if (closed.length < 3) return `<div class="panel"><h2>Return &amp; holding-period distribution</h2><p class="note">Needs a few more closed trades.</p></div>`;
+  const binsOf = (vals, n=8) => {
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const w = (max-min)/n || 1;
+    const bins = Array.from({length:n}, (_,i)=>({lo:min+i*w, hi:min+(i+1)*w, count:0}));
+    vals.forEach(v=>{ let idx = Math.min(n-1, Math.floor((v-min)/w)); bins[idx].count++; });
+    return bins;
+  };
+  const retBins = binsOf(closed.map(d=>d.return_pct));
+  const holdBins = binsOf(closed.map(d=>d.hold_days), 6);
+  const retRows = retBins.map(b=>({label:`${b.lo.toFixed(0)}/${b.hi.toFixed(0)}%`, count:b.count, mid:(b.lo+b.hi)/2}));
+  const holdRows = holdBins.map(b=>({label:`${b.lo.toFixed(0)}-${b.hi.toFixed(0)}d`, count:b.count}));
+  return `
+  <div class="panel">
+    <h2>Return &amp; holding-period distribution <span class="tag">closed trades only, n=${closed.length}</span></h2>
+    <div class="chartgrid">
+      <div><div class="note" style="margin-bottom:6px">Return % buckets</div>${barChart(retRows,'count','label',{colorFn:r=>r.mid>=0?'var(--good)':'var(--bad)'})}</div>
+      <div><div class="note" style="margin-bottom:6px">Holding days buckets</div>${barChart(holdRows,'count','label',{color:'var(--accent)',negColor:'var(--accent)'})}</div>
+    </div>
+  </div>`;
+}
+
+function renderEquityAndBaseline(block){
+  const eq = block.equity_curve;
+  const baseMonthly = block.baseline.monthly;
+  const stratMonthly = block.monthly;
+  const stratPts = stratMonthly.map(m=>({x:m.month, y: m.cum_return_pct ?? 0}));
+  const basePts = baseMonthly.map(m=>({x:m.month, y: m.basket_return_pct}));
+  return `
+  <div class="panel">
+    <h2>Equity curve <span class="tag">cumulative realized P&amp;L (Rs)</span></h2>
+    ${svgLineChart(eq.map(e=>({x:e.exit_date.slice(5), y:e.cum_pnl})), {zeroLine:true})}
+  </div>
+  <div class="panel">
+    <h2>Strategy vs. buy-and-hold <span class="tag">cumulative % return, month-wise</span></h2>
+    ${svgCompareChart(stratPts, basePts)}
+  </div>`;
+}
+
+function filteredDeals(block){
+  let rows = block.deals.slice();
+  if (state.statusFilter !== 'all'){
+    if (state.statusFilter === 'open') rows = rows.filter(d=>d.status==='open');
+    else rows = rows.filter(d=>d.status==='closed' && d.exit_reason===state.statusFilter);
   }
-  const [field, dir] = state.sort.endsWith('_desc') ? [state.sort.slice(0,-5), -1] : [state.sort.slice(0,-4), 1];
-  rows = rows.slice().sort((a,b) => {
-    let av = a[field], bv = b[field];
-    if (typeof av === 'string') return dir * av.localeCompare(bv);
-    return dir * (av - bv);
+  if (state.search.trim()){
+    const q = state.search.trim().toUpperCase();
+    rows = rows.filter(d => d.stock.toUpperCase().includes(q) || d.signal.toUpperCase().includes(q));
+  }
+  rows.sort((a,b)=>{
+    const av = a[state.sortKey], bv = b[state.sortKey];
+    if (av === bv) return 0;
+    if (av === null || av === undefined) return 1;
+    if (bv === null || bv === undefined) return -1;
+    return (av > bv ? 1 : -1) * state.sortDir;
   });
   return rows;
 }
 
-function renderUni(){
-  const uni = state.uni;
-  const d = DATA[uni];
-  const s = d.summary;
-  const label = uni === 'combined' ? 'Combined (large/mid-cap)' : 'Smallcap';
+function renderDeals(block){
+  const rows = filteredDeals(block);
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  state.page = Math.min(state.page, totalPages-1);
+  const pageRows = rows.slice(state.page*PAGE_SIZE, (state.page+1)*PAGE_SIZE);
 
-  const sumCards = [
-    ['Realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
-    ['Unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
-    ['Win rate (closed)', s.win_rate_pct.toFixed(1) + '%', ''],
-    ['Capital deployed now', fmtRs(s.capital_deployed_now_rs), ''],
-    ['Capital deployed all-time', fmtRs(s.capital_deployed_all_time_rs), ''],
-    ['Trades closed / open', `${s.trades_closed} / ${s.trades_open}`, ''],
+  const cols = [
+    ['stock','Stock'], ['signal','Signal'], ['status','Status'],
+    ['entry_date','Entry date'], ['entry_price','Entry price'],
+    ['exit_date','Exit/Mark date'], ['hold_days','Hold (d)'],
+    ['return_pct','Return %'], ['pnl','P&L (Rs)'],
   ];
 
-  const openRows = d.open.slice().sort((a,b) => new Date(b.entry_date) - new Date(a.entry_date));
-  const openTable = openRows.length ? `
-    <div class="tablewrap"><table>
-      <tr><th>Stock</th><th>Signal</th><th>Entry date</th><th>Entry px</th><th>Days held</th><th>Trail armed</th><th>Stop level</th><th>Unrealized</th></tr>
-      ${openRows.map(r => `<tr>
-        <td>${r.stock}</td><td>${signalPill(r.signal)}</td><td class="mono">${r.entry_date}</td>
-        <td class="mono">${r.entry_price.toFixed(2)}</td><td class="mono">${r.days_held}</td>
-        <td>${r.trailing_active ? '✓' : '—'}</td><td class="mono">${r.stop_level.toFixed(2)}</td>
-        <td class="mono ${pctClass(r.unrealized_pct)}">${r.unrealized_pct>0?'+':''}${r.unrealized_pct.toFixed(2)}%</td>
-      </tr>`).join('')}
-    </table></div>` : `<p class="note">No open positions right now.</p>`;
-
-  const closedAll = filteredClosed(uni);
-  const totalPages = Math.max(1, Math.ceil(closedAll.length / state.pageSize));
-  state.page = Math.min(state.page, totalPages - 1);
-  const pageRows = closedAll.slice(state.page*state.pageSize, (state.page+1)*state.pageSize);
-  const closedTable = pageRows.length ? `
-    <div class="tablewrap"><table>
-      <tr><th>Stock</th><th>Signal</th><th>Entry date</th><th>Exit date</th><th>Hold (d)</th><th>Exit reason</th><th>Return</th><th>P&L</th></tr>
-      ${pageRows.map(r => `<tr>
-        <td>${r.stock}</td><td>${signalPill(r.signal)}</td><td class="mono">${r.entry_date}</td><td class="mono">${r.exit_date}</td>
-        <td class="mono">${r.exit_day}</td><td>${r.exit_reason}</td>
-        <td class="mono ${pctClass(r.ret_pct)}">${r.ret_pct>0?'+':''}${r.ret_pct.toFixed(2)}%</td>
-        <td class="mono ${pctClass(r.pnl_rs)}">${fmtRs(r.pnl_rs)}</td>
-      </tr>`).join('')}
-    </table></div>` : `<p class="note">No trades match this filter.</p>`;
-
-  document.getElementById('uniContent').innerHTML = `
-    <div class="cards">${sumCards.map(([l,v,c]) => `<div class="card"><div class="label">${l}</div><div class="val ${c}">${v}</div></div>`).join('')}</div>
-
-    <div class="panel">
-      <h2>Open positions — ${label}</h2>
-      ${openTable}
+  return `
+  <div class="panel">
+    <h2>All deals <span class="tag">${rows.length} matching</span></h2>
+    <div class="controls">
+      <input type="text" id="dealSearch" placeholder="Search stock or signal…" value="${esc(state.search)}">
+      <select id="statusFilter">
+        <option value="all" ${state.statusFilter==='all'?'selected':''}>All statuses</option>
+        <option value="open" ${state.statusFilter==='open'?'selected':''}>Open</option>
+        <option value="trail_stop" ${state.statusFilter==='trail_stop'?'selected':''}>Success</option>
+        <option value="hard_stop_10pct" ${state.statusFilter==='hard_stop_10pct'?'selected':''}>Failure 1</option>
+        <option value="day30_time" ${state.statusFilter==='day30_time'?'selected':''}>Failure 2</option>
+      </select>
     </div>
-
-    <div class="panel">
-      <h2>Equity curve (realized P&L, cumulative)</h2>
-      ${drawEquityCurve(d.equity_curve)}
+    <div class="tablewrap">
+    <table>
+      <thead><tr>${cols.map(([k,label])=>`<th data-key="${k}" class="${state.sortKey===k?'sorted':''}">${label}${state.sortKey===k ? (state.sortDir===1?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${pageRows.length ? pageRows.map(d=>`
+          <tr>
+            <td>${esc(d.stock)} <span class="note">${esc(d.universe)}</span></td>
+            <td>${signalPill(d.signal)}</td>
+            <td>${statusBadge(d)}</td>
+            <td>${d.entry_date}</td>
+            <td>${d.entry_price!==null?d.entry_price.toFixed(2):'—'}</td>
+            <td>${d.exit_date || d.mark_date || '—'}</td>
+            <td>${d.hold_days ?? '—'}</td>
+            <td class="${pctClass(d.return_pct)}">${fmtPct(d.return_pct)}</td>
+            <td class="${pctClass(d.pnl)}">${fmtRs(d.pnl)}</td>
+          </tr>`).join('') : `<tr><td colspan="9" style="font-family:'Inter',sans-serif; color:var(--text-faint);">No deals match.</td></tr>`}
+      </tbody>
+    </table>
     </div>
-
-    <div class="panel">
-      <h2>Closed trade log</h2>
-      <div class="controls">
-        <input type="text" id="searchBox" placeholder="Search stock…" value="${state.search}">
-        <select id="sigFilter">
-          <option value="ALL" ${state.signalFilter==='ALL'?'selected':''}>All signals</option>
-          <option value="REV" ${state.signalFilter==='REV'?'selected':''}>REV</option>
-          <option value="MOM" ${state.signalFilter==='MOM'?'selected':''}>MOM</option>
-          <option value="REBOUND" ${state.signalFilter==='REBOUND'?'selected':''}>REBOUND</option>
-        </select>
-        <select id="sortSel">
-          <option value="entry_date_desc" ${state.sort==='entry_date_desc'?'selected':''}>Newest first</option>
-          <option value="entry_date_asc" ${state.sort==='entry_date_asc'?'selected':''}>Oldest first</option>
-          <option value="ret_pct_desc" ${state.sort==='ret_pct_desc'?'selected':''}>Best return</option>
-          <option value="ret_pct_asc" ${state.sort==='ret_pct_asc'?'selected':''}>Worst return</option>
-        </select>
-      </div>
-      ${closedTable}
-      <div class="pager">
-        <button id="prevPg" ${state.page<=0?'disabled':''}>← Prev</button>
-        <span>Page ${state.page+1} of ${totalPages} (${closedAll.length} trades)</span>
-        <button id="nextPg" ${state.page>=totalPages-1?'disabled':''}>Next →</button>
+    <div class="pager">
+      <span>Page ${state.page+1} of ${totalPages}</span>
+      <div>
+        <button id="prevPage" ${state.page===0?'disabled':''}>← Prev</button>
+        <button id="nextPage" ${state.page>=totalPages-1?'disabled':''}>Next →</button>
       </div>
     </div>
-  `;
-
-  document.getElementById('searchBox').addEventListener('input', e => { state.search = e.target.value; state.page = 0; renderUni(); });
-  document.getElementById('sigFilter').addEventListener('change', e => { state.signalFilter = e.target.value; state.page = 0; renderUni(); });
-  document.getElementById('sortSel').addEventListener('change', e => { state.sort = e.target.value; state.page = 0; renderUni(); });
-  document.getElementById('prevPg').addEventListener('click', () => { if (state.page>0){ state.page--; renderUni(); } });
-  document.getElementById('nextPg').addEventListener('click', () => { if (state.page<totalPages-1){ state.page++; renderUni(); } });
+  </div>`;
 }
 
-document.querySelectorAll('.tab').forEach(t => {
-  t.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-selected','false'); });
-    t.classList.add('active'); t.setAttribute('aria-selected','true');
-    state.uni = t.dataset.uni;
-    state.page = 0; state.search = ''; state.signalFilter = 'ALL';
-    renderUni();
+function renderOverview(block){
+  return renderTopCards(block) + renderBuckets(block) + renderBaseline(block)
+       + renderEquityAndBaseline(block) + renderMonthlyCharts(block)
+       + renderSignalBreakdown(block) + renderDistributions(block.deals);
+}
+
+function render(){
+  const block = DATA[state.uni];
+  const el = document.getElementById('content');
+  el.innerHTML = state.sub === 'overview' ? renderOverview(block) : renderDeals(block);
+  if (state.sub === 'deals'){
+    document.getElementById('dealSearch').addEventListener('input', e => { state.search = e.target.value; state.page = 0; render(); });
+    document.getElementById('statusFilter').addEventListener('change', e => { state.statusFilter = e.target.value; state.page = 0; render(); });
+    document.getElementById('prevPage').addEventListener('click', () => { state.page = Math.max(0, state.page-1); render(); });
+    document.getElementById('nextPage').addEventListener('click', () => { state.page += 1; render(); });
+    document.querySelectorAll('th[data-key]').forEach(th => th.addEventListener('click', () => {
+      const k = th.getAttribute('data-key');
+      if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = -1; }
+      render();
+    }));
+  }
+}
+
+function wireTabs(){
+  document.querySelectorAll('#uniTabs .tab').forEach(tab => {
+    const activate = () => {
+      document.querySelectorAll('#uniTabs .tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+      tab.classList.add('active'); tab.setAttribute('aria-selected','true');
+      state.uni = tab.getAttribute('data-uni'); state.page = 0;
+      render();
+    };
+    tab.addEventListener('click', activate);
+    tab.addEventListener('keydown', e => { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); activate(); } });
   });
-  t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } });
-});
+  document.querySelectorAll('#subTabs .subtab').forEach(st => {
+    const activate = () => {
+      document.querySelectorAll('#subTabs .subtab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+      st.classList.add('active'); st.setAttribute('aria-selected','true');
+      state.sub = st.getAttribute('data-sub'); state.page = 0;
+      render();
+    };
+    st.addEventListener('click', activate);
+    st.addEventListener('keydown', e => { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); activate(); } });
+  });
+}
 
 try {
   if (typeof window.DRYRUN_DATA === 'undefined') throw new Error('no data');
   DATA = window.DRYRUN_DATA;
   document.getElementById('asof').textContent =
-    `Tracking from ${DATA.start_date} (fresh start — nothing before this date counts), data current to ${DATA.generated_at}. Paper trading only — no real orders placed. Rule: enter on every REV / MOM / REBOUND fire, Rs${DATA.trade_size.toLocaleString('en-IN')}/trade, no sizing, one open position per stock. Exit: +7% arms a 2% trailing stop, else −10% hard stop, else 30-day timeout. Combined REBOUND is tracked here even though it's switched off in the live scanner.`;
-  renderGrandCards();
-  renderUni();
+    `Tracking from ${DATA.start_date} (fresh start — nothing before this date counts) — data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every qualifying REV/MOM/REBOUND fire taken.`;
+  document.getElementById('footStart').textContent = DATA.start_date;
+  wireTabs();
+  render();
 } catch (err) {
-  document.getElementById('uniContent').innerHTML = '<p class="note">Could not load trade data — dashboard_data.js must sit in the same folder as this file.</p>';
+  document.getElementById('content').innerHTML =
+    '<div class="panel"><p class="note">Could not load trade data — dashboard_data.js must sit in the same folder as this file, and be a valid file (re-run dryrun_update.py if it looks broken).</p></div>';
+  document.getElementById('asof').textContent = 'No data loaded.';
 }
 </script>
 </body>
