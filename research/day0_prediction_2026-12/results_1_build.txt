@@ -1,0 +1,10 @@
+trades: 5517 {('combined', 'MOM'): 57, ('combined', 'REBOUND'): 492, ('combined', 'REV'): 503, ('smallcap', 'MOM'): 633, ('smallcap', 'REBOUND'): 2220, ('smallcap', 'REV'): 1612}
+                        n     avg    win
+arch                                    
+Choppy/Long Grind     155  -1.280  0.355
+Dip-then-Climb       1175   7.851  1.000
+Explosive Runner      381  23.987  1.000
+Fast Crash to Stop    720 -10.000  0.000
+Fast Straight Climb  2011   7.773  1.000
+Slow Bleed to Stop   1075 -10.000  0.000
+date range: 2022-07-25 -> 2026-12-08

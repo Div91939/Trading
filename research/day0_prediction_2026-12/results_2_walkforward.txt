@@ -1,0 +1,106 @@
+Trades per test year: {2023: 948, 2024: 1531, 2025: 1421, 2026: 1201}
+OOS base rates: win 65.4%  stop 32.9%  avg 2.84%
+
+=== 1. Univariate OOS AUC vs win, per year (sign-aligned on training data) ===
+              fam   mean    min   2023   2024   2025   2026
+feat                                                       
+m_dd60        MKT  0.579  0.496  0.496  0.637  0.566  0.616
+fires_today   COH  0.573  0.560  0.576  0.592  0.560  0.566
+coh_mark      COH  0.567  0.510  0.556  0.599  0.603  0.510
+coh_pos       COH  0.566  0.540  0.541  0.595  0.587  0.540
+m_r5          MKT  0.563  0.532  0.532  0.614  0.567  0.538
+m_r20         MKT  0.559  0.472  0.472  0.616  0.535  0.611
+m_breadth50   MKT  0.558  0.490  0.490  0.620  0.530  0.591
+m_vol20       MKT  0.556  0.514  0.514  0.622  0.529  0.560
+rec_win       MEM  0.539  0.459  0.459  0.558  0.553  0.585
+r20          SNAP  0.536  0.511  0.511  0.568  0.515  0.548
+own_last      MEM  0.534  0.527  0.527  0.544  0.534  0.532
+clspos       SNAP  0.534  0.529  0.529  0.529  0.547  0.529
+px_ma20      SNAP  0.532  0.516  0.516  0.564  0.516  0.530
+r10          SNAP  0.531  0.515  0.524  0.562  0.515  0.521
+rv20         LEAD  0.530  0.491  0.567  0.491  0.519  0.544
+r120         LEAD  0.529  0.505  0.505  0.557  0.537  0.516
+up_lo252     LEAD  0.528  0.489  0.489  0.570  0.537  0.515
+px_ma50      SNAP  0.526  0.491  0.491  0.567  0.521  0.525
+up_days20    LEAD  0.524  0.506  0.509  0.558  0.521  0.506
+rv120        LEAD  0.523  0.505  0.548  0.511  0.505  0.529
+
+=== 2. Feature-set ladder (GBM, target=win). OOS AUC per year ===
+                         n_feat  pooled   2023   2024   2025   2026
+set                                                                
+A snapshot (old day-0)       12   0.545  0.491  0.576  0.544  0.555
+B lead-up only               13   0.507  0.491  0.520  0.487  0.518
+C market only                 5   0.496  0.468  0.567  0.525  0.456
+D own-stock memory only      10   0.513  0.465  0.553  0.517  0.543
+E in-flight cohort only       4   0.558  0.613  0.598  0.528  0.548
+F analogs (kNN) only          4   0.514  0.532  0.528  0.496  0.502
+A+B                          25   0.534  0.474  0.562  0.525  0.557
+A+B+C                        30   0.512  0.454  0.569  0.551  0.503
+A+B+C+D+E                    44   0.541  0.475  0.606  0.559  0.530
+ALL                          48   0.543  0.475  0.612  0.564  0.525
+
+=== 2b. Same ladder with logistic regression (robustness check) ===
+                        pooled   2023   2024   2025   2026
+set                                                       
+A snapshot (old day-0)   0.539  0.496  0.540  0.545  0.576
+A+B+C                    0.537  0.452  0.583  0.578  0.587
+A+B+C+D+E                0.551  0.460  0.580  0.622  0.618
+ALL                      0.548  0.460  0.581  0.622  0.601
+
+=== 3. Predicting the BAD shapes (GBM, ALL features) ===
+stop   pooled AUC 0.539  per-year {2023: 0.469, 2024: 0.6, 2025: 0.555, 2026: 0.528}
+crash  pooled AUC 0.538  per-year {2023: 0.506, 2024: 0.568, 2025: 0.496, 2026: 0.61}
+
+=== 4. 6-class archetype at day 0 (GBM) ===
+A snapshot (old day-0)       acc 33.7%   majority-class baseline 36.0%
+ALL                          acc 31.8%   majority-class baseline 36.0%
+
+=== 5. Filter economics, OOS 2023-2026 pooled (thresholds from TRAIN only) ===
+
+-- A snapshot (old day-0) --
+                         n    win   avg   med     total   stop  crash
+set                                                                  
+all                   5101  65.44  2.84  5.81  14499.45  32.88  13.19
+keep top (thr q0.33)  3546  67.29  3.19  5.89  11311.13  31.08  12.24
+keep top (thr q0.67)  1831  68.92  3.68  6.14   6746.94  29.98  13.16
+
+-- A+B+C --
+                         n    win   avg   med     total   stop  crash
+set                                                                  
+all                   5101  65.44  2.84  5.81  14499.45  32.88  13.19
+keep top (thr q0.33)  3729  65.73  2.69  5.82  10017.87  32.82  13.76
+keep top (thr q0.67)  1997  67.45  3.06  5.90   6112.72  31.65  13.27
+
+-- ALL --
+                         n    win   avg   med     total   stop  crash
+set                                                                  
+all                   5101  65.44  2.84  5.81  14499.45  32.88  13.19
+keep top (thr q0.33)  3825  65.91  2.73  5.84  10428.91  32.68  12.86
+keep top (thr q0.67)  2166  69.71  3.44  6.01   7456.02  29.32  11.91
+
+=== 6. Stability of 'ALL' skip-bottom-third filter: avg ret kept vs skipped ===
+      size_skipped  size_kept  mean_skipped  mean_kept
+year                                                  
+2023           360        588          4.48       3.79
+2024           278       1253          2.45       3.86
+2025           180       1241          0.25       1.53
+2026           458        743          3.78       1.99 
+
+          size_skipped  size_kept  mean_skipped  mean_kept
+universe                                                  
+combined           210        746          2.69       3.03
+smallcap          1066       3079          3.29       2.65 
+
+         size_skipped  size_kept  mean_skipped  mean_kept
+signal                                                   
+MOM               159        486          3.73       3.89
+REBOUND           742       1771          2.36       2.52
+REV               375       1568          4.61       2.60 
+
+=== 7. Drop-one-family test (ALL minus X), pooled OOS AUC ===
+  without SNAP : 0.535  (full 0.543)
+  without LEAD : 0.547  (full 0.543)
+  without MKT  : 0.559  (full 0.543)
+  without MEM  : 0.531  (full 0.543)
+  without COH  : 0.523  (full 0.543)
+  without AN   : 0.541  (full 0.543)
