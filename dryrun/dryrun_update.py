@@ -22,8 +22,8 @@ production's REBOUND_ENABLED = False: in 2026 it did worse than random entry
 days (see research/exit_and_benchmark_2026-12/). COMBINED_REBOUND switches it
 back on for research that reproduces older studies.
 
-ALLOCATION (Dec 2026): Rs 20k per trade, at most Rs 5 lakh open at once
-(25 slots); fires that don't fit are skipped, MOM first, then REV, then
+ALLOCATION (Dec 2026): Rs 20k per trade, at most Rs 10 lakh open at once
+(50 slots); fires that don't fit are skipped, MOM first, then REV, then
 REBOUND. Success exit: +7% arms a trail of 1.5x the stock's ATR% (min 2%).
 Each closed trade also carries two fair benchmarks: the same rupees in the
 universe's equal-weight index for the same days (alpha), and the same exit
@@ -113,9 +113,9 @@ ENTRY_MODE = "close"
 # MAX_OPEN_POSITIONS -- ONE shared book across Combined + Smallcap (one
 #   brokerage account). When more fires arrive than free slots, the excess
 #   is skipped (counted on the dashboard), ranked by PRIORITY. None = no cap.
-# Capital budget (user's spec, Dec 2026): at most Rs 5 lakh in open positions
-# at any time, Rs 20k per trade -> 25 slots. Fires that don't fit are skipped.
-MAX_CAPITAL_RS = 500000
+# Capital budget (user's spec, Dec 2026): at most Rs 10 lakh in open positions
+# at any time, Rs 20k per trade -> 50 slots. Fires that don't fit are skipped.
+MAX_CAPITAL_RS = 1000000
 MAX_OPEN_POSITIONS = int(MAX_CAPITAL_RS // TRADE_SIZE)
 PRIORITY = "mom_first"           # MOM > REV > REBOUND, then Combined first, then name
 #
