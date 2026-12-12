@@ -45,6 +45,15 @@ jobs:
         continue-on-error: true
         run: python Smallcap.py
 
+      # Paper-trading dry run (dryrun_update.py) — re-derives the full dry-run
+      # trade list from dryrun/dryrun_update.py's fixed START_DATE forward,
+      # using today's just-updated CSVs above. Stateless: no separate state
+      # file, so it can never drift — only dashboard_data.json is written.
+      # continue-on-error so a dry-run bug can never block the real commit.
+      - name: Update paper-trading dry run
+        continue-on-error: true
+        run: python dryrun/dryrun_update.py
+
       - name: Commit updated CSVs
         if: always()
         run: |
@@ -60,7 +69,8 @@ jobs:
                  smallcap_alert_log.json smallcap_email_log.json \
                  smallcap_mom_log.json smallcap_pending_followups.json \
                  smallcap_rebound_log.json smallcap_spred_log.json \
-                 smallcap_surge_log.json"
+                 smallcap_surge_log.json \
+                 dryrun/dashboard_data.js"
           MSG="Auto: update Data + Smallcap $(date +'%d-%m-%Y %H:%M UTC')"
 
           git add -A -- $PATHS
