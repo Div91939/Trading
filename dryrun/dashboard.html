@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal dry run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Layout: top-line totals, then two universe tabs each with open positions,
+     an equity-curve sparkline, and a searchable/paginated closed-trade log */
+  :root{
+    --bg:#f6f7f5; --panel:#ffffff; --panel-2:#eef1ed; --fg:#15201c; --muted:#5b6b63;
+    --border:#dbe2dc; --accent:#1f7a5c; --accent-soft:#e3f3ec;
+    --good:#1f7a5c; --bad:#b8402e; --warn:#a9722a;
+    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f1512; --panel:#161f1a; --panel-2:#1c2620; --fg:#e7ede9; --muted:#8aa196;
+      --border:#2a362f; --accent:#3ddc97; --accent-soft:#163227;
+      --good:#3ddc97; --bad:#ff6b57; --warn:#e0a84f; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f1512; --panel:#161f1a; --panel-2:#1c2620; --fg:#e7ede9; --muted:#8aa196;
+    --border:#2a362f; --accent:#3ddc97; --accent-soft:#163227;
+    --good:#3ddc97; --bad:#ff6b57; --warn:#e0a84f; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg); color:var(--fg); font-family:'Inter',system-ui,sans-serif;
+       padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px));}
+  .wrap{max-width:1100px; margin:0 auto; padding-block:28px 60px;}
+  h1{font-family:'Space Grotesk',sans-serif; font-size:1.5rem; margin:0 0 2px;}
+  .sub{color:var(--muted); font-size:0.88rem; margin:0 0 20px;}
+  .mono{font-family:var(--mono); font-variant-numeric:tabular-nums;}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:22px;}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px;}
+  .card .label{font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;}
+  .card .val{font-size:1.35rem; font-weight:600; font-family:var(--mono); font-variant-numeric:tabular-nums;}
+  .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  .tabs{display:flex; gap:6px; margin-bottom:18px; border-bottom:1px solid var(--border);}
+  .tab{padding:9px 16px; cursor:pointer; font-size:0.92rem; color:var(--muted); border-bottom:2px solid transparent; font-weight:500;}
+  .tab.active{color:var(--accent); border-bottom-color:var(--accent);}
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif; font-size:1.05rem; margin:0 0 12px;}
+  table{width:100%; border-collapse:collapse; font-size:0.84rem;}
+  th{text-align:left; color:var(--muted); font-weight:500; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.03em;
+     padding:6px 10px; border-bottom:1px solid var(--border); white-space:nowrap;}
+  td{padding:7px 10px; border-bottom:1px solid var(--border); white-space:nowrap;}
+  tr:last-child td{border-bottom:none;}
+  .tablewrap{overflow-x:auto;}
+  .pill{display:inline-block; padding:1px 8px; border-radius:99px; font-size:0.72rem; font-weight:600;}
+  .pill.rev{background:var(--accent-soft); color:var(--accent);}
+  .pill.mom{background:#eee3c9; color:#8a6a1a;}
+  .pill.rebound{background:#e4e0f5; color:#5744b0;}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .pill.mom{background:#3a3220; color:#e0b864;} :root:not([data-theme="light"]) .pill.rebound{background:#2a2645; color:#b3a7ff;} }
+  :root[data-theme="dark"] .pill.mom{background:#3a3220; color:#e0b864;}
+  :root[data-theme="dark"] .pill.rebound{background:#2a2645; color:#b3a7ff;}
+  .controls{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+  input,select{background:var(--panel-2); border:1px solid var(--border); color:var(--fg); border-radius:7px; padding:7px 10px; font-size:0.84rem; font-family:inherit;}
+  input[type=text]{flex:1; min-width:140px;}
+  button{background:var(--panel-2); border:1px solid var(--border); color:var(--fg); border-radius:7px; padding:7px 12px; font-size:0.84rem; cursor:pointer;}
+  button:hover{border-color:var(--accent);}
+  .pager{display:flex; align-items:center; gap:10px; margin-top:10px; font-size:0.82rem; color:var(--muted);}
+  .note{font-size:0.8rem; color:var(--muted); margin-top:4px;}
+  svg.eq{width:100%; height:140px; display:block;}
+  .legend{display:flex; gap:16px; font-size:0.78rem; color:var(--muted); margin-bottom:6px;}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .dot{width:8px; height:8px; border-radius:50%;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>Signal dry run</h1>
+  <p class="sub" id="asof">Paper trading only — no real orders placed. Rule: enter on every REV / MOM / REBOUND fire, Rs20,000/trade, no sizing, one open position per stock. Exit: +7% arms a 2% trailing stop, else −10% hard stop, else 30-day timeout.</p>
+
+  <div class="cards" id="grandCards"></div>
+
+  <div class="tabs" role="tablist">
+    <div class="tab active" role="tab" aria-selected="true" tabindex="0" data-uni="combined">Combined</div>
+    <div class="tab" role="tab" aria-selected="false" tabindex="0" data-uni="smallcap">Smallcap</div>
+  </div>
+
+  <div id="uniContent"></div>
+</div>
+
+<script src="dashboard_data.js"></script>
+<script>
+let DATA = null;
+let state = { uni: 'combined', page: 0, pageSize: 25, search: '', signalFilter: 'ALL', sort: 'entry_date_desc' };
+
+function fmtRs(n){
+  const sign = n < 0 ? '−' : '';
+  return sign + 'Rs ' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+}
+function pctClass(n){ return n > 0 ? 'good' : (n < 0 ? 'bad' : ''); }
+function signalPill(sig){
+  const cls = sig === 'REV' ? 'rev' : (sig === 'MOM' ? 'mom' : 'rebound');
+  return `<span class="pill ${cls}">${sig}</span>`;
+}
+
+function renderGrandCards(){
+  const g = DATA.grand_total;
+  const cards = [
+    ['Realized P&L', fmtRs(g.realized_pnl_rs), pctClass(g.realized_pnl_rs)],
+    ['Unrealized P&L', fmtRs(g.unrealized_pnl_rs), pctClass(g.unrealized_pnl_rs)],
+    ['Total P&L', fmtRs(g.total_pnl_rs), pctClass(g.total_pnl_rs)],
+    ['Capital deployed now', fmtRs(g.capital_deployed_now_rs), ''],
+    ['Trades closed / open', `${g.trades_closed} / ${g.trades_open}`, ''],
+    ['Win rate', g.win_rate_pct.toFixed(1) + '%', ''],
+  ];
+  document.getElementById('grandCards').innerHTML = cards.map(([label,val,cls]) =>
+    `<div class="card"><div class="label">${label}</div><div class="val ${cls}">${val}</div></div>`
+  ).join('');
+}
+
+function drawEquityCurve(curve){
+  if (!curve || curve.length === 0) return '<p class="note">No closed trades yet.</p>';
+  const w = 1000, h = 130, padL = 46, padR = 10, padT = 10, padB = 20;
+  const vals = curve.map(d => d.cum_pnl);
+  const minV = Math.min(0, ...vals), maxV = Math.max(0, ...vals);
+  const range = (maxV - minV) || 1;
+  const n = curve.length;
+  const x = i => padL + (i/(n-1 || 1)) * (w - padL - padR);
+  const y = v => padT + (1 - (v - minV)/range) * (h - padT - padB);
+  let path = curve.map((d,i) => `${i===0?'M':'L'}${x(i).toFixed(1)},${y(d.cum_pnl).toFixed(1)}`).join(' ');
+  const zeroY = y(0).toFixed(1);
+  const areaPath = path + ` L${x(n-1).toFixed(1)},${zeroY} L${x(0).toFixed(1)},${zeroY} Z`;
+  const last = vals[vals.length-1];
+  const color = last >= 0 ? 'var(--good)' : 'var(--bad)';
+  const labelMax = fmtRs(maxV), labelMin = fmtRs(minV);
+  return `<svg class="eq" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <line x1="${padL}" y1="${zeroY}" x2="${w-padR}" y2="${zeroY}" stroke="var(--border)" stroke-width="1"/>
+    <path d="${areaPath}" fill="${color}" opacity="0.12" stroke="none"/>
+    <path d="${path}" fill="none" stroke="${color}" stroke-width="2"/>
+    <circle cx="${x(n-1)}" cy="${y(last)}" r="3.5" fill="${color}"/>
+    <text x="4" y="${y(maxV)+4}" font-size="10" fill="var(--muted)" font-family="monospace">${labelMax}</text>
+    <text x="4" y="${y(minV)+4}" font-size="10" fill="var(--muted)" font-family="monospace">${labelMin}</text>
+  </svg>`;
+}
+
+function filteredClosed(uni){
+  let rows = DATA[uni].closed;
+  if (state.signalFilter !== 'ALL') rows = rows.filter(r => r.signal === state.signalFilter);
+  if (state.search.trim()) {
+    const q = state.search.trim().toUpperCase();
+    rows = rows.filter(r => r.stock.toUpperCase().includes(q));
+  }
+  const [field, dir] = state.sort.endsWith('_desc') ? [state.sort.slice(0,-5), -1] : [state.sort.slice(0,-4), 1];
+  rows = rows.slice().sort((a,b) => {
+    let av = a[field], bv = b[field];
+    if (typeof av === 'string') return dir * av.localeCompare(bv);
+    return dir * (av - bv);
+  });
+  return rows;
+}
+
+function renderUni(){
+  const uni = state.uni;
+  const d = DATA[uni];
+  const s = d.summary;
+  const label = uni === 'combined' ? 'Combined (large/mid-cap)' : 'Smallcap';
+
+  const sumCards = [
+    ['Realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
+    ['Unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
+    ['Win rate (closed)', s.win_rate_pct.toFixed(1) + '%', ''],
+    ['Capital deployed now', fmtRs(s.capital_deployed_now_rs), ''],
+    ['Capital deployed all-time', fmtRs(s.capital_deployed_all_time_rs), ''],
+    ['Trades closed / open', `${s.trades_closed} / ${s.trades_open}`, ''],
+  ];
+
+  const openRows = d.open.slice().sort((a,b) => new Date(b.entry_date) - new Date(a.entry_date));
+  const openTable = openRows.length ? `
+    <div class="tablewrap"><table>
+      <tr><th>Stock</th><th>Signal</th><th>Entry date</th><th>Entry px</th><th>Days held</th><th>Trail armed</th><th>Stop level</th><th>Unrealized</th></tr>
+      ${openRows.map(r => `<tr>
+        <td>${r.stock}</td><td>${signalPill(r.signal)}</td><td class="mono">${r.entry_date}</td>
+        <td class="mono">${r.entry_price.toFixed(2)}</td><td class="mono">${r.days_held}</td>
+        <td>${r.trailing_active ? '✓' : '—'}</td><td class="mono">${r.stop_level.toFixed(2)}</td>
+        <td class="mono ${pctClass(r.unrealized_pct)}">${r.unrealized_pct>0?'+':''}${r.unrealized_pct.toFixed(2)}%</td>
+      </tr>`).join('')}
+    </table></div>` : `<p class="note">No open positions right now.</p>`;
+
+  const closedAll = filteredClosed(uni);
+  const totalPages = Math.max(1, Math.ceil(closedAll.length / state.pageSize));
+  state.page = Math.min(state.page, totalPages - 1);
+  const pageRows = closedAll.slice(state.page*state.pageSize, (state.page+1)*state.pageSize);
+  const closedTable = pageRows.length ? `
+    <div class="tablewrap"><table>
+      <tr><th>Stock</th><th>Signal</th><th>Entry date</th><th>Exit date</th><th>Hold (d)</th><th>Exit reason</th><th>Return</th><th>P&L</th></tr>
+      ${pageRows.map(r => `<tr>
+        <td>${r.stock}</td><td>${signalPill(r.signal)}</td><td class="mono">${r.entry_date}</td><td class="mono">${r.exit_date}</td>
+        <td class="mono">${r.exit_day}</td><td>${r.exit_reason}</td>
+        <td class="mono ${pctClass(r.ret_pct)}">${r.ret_pct>0?'+':''}${r.ret_pct.toFixed(2)}%</td>
+        <td class="mono ${pctClass(r.pnl_rs)}">${fmtRs(r.pnl_rs)}</td>
+      </tr>`).join('')}
+    </table></div>` : `<p class="note">No trades match this filter.</p>`;
+
+  document.getElementById('uniContent').innerHTML = `
+    <div class="cards">${sumCards.map(([l,v,c]) => `<div class="card"><div class="label">${l}</div><div class="val ${c}">${v}</div></div>`).join('')}</div>
+
+    <div class="panel">
+      <h2>Open positions — ${label}</h2>
+      ${openTable}
+    </div>
+
+    <div class="panel">
+      <h2>Equity curve (realized P&L, cumulative)</h2>
+      ${drawEquityCurve(d.equity_curve)}
+    </div>
+
+    <div class="panel">
+      <h2>Closed trade log</h2>
+      <div class="controls">
+        <input type="text" id="searchBox" placeholder="Search stock…" value="${state.search}">
+        <select id="sigFilter">
+          <option value="ALL" ${state.signalFilter==='ALL'?'selected':''}>All signals</option>
+          <option value="REV" ${state.signalFilter==='REV'?'selected':''}>REV</option>
+          <option value="MOM" ${state.signalFilter==='MOM'?'selected':''}>MOM</option>
+          <option value="REBOUND" ${state.signalFilter==='REBOUND'?'selected':''}>REBOUND</option>
+        </select>
+        <select id="sortSel">
+          <option value="entry_date_desc" ${state.sort==='entry_date_desc'?'selected':''}>Newest first</option>
+          <option value="entry_date_asc" ${state.sort==='entry_date_asc'?'selected':''}>Oldest first</option>
+          <option value="ret_pct_desc" ${state.sort==='ret_pct_desc'?'selected':''}>Best return</option>
+          <option value="ret_pct_asc" ${state.sort==='ret_pct_asc'?'selected':''}>Worst return</option>
+        </select>
+      </div>
+      ${closedTable}
+      <div class="pager">
+        <button id="prevPg" ${state.page<=0?'disabled':''}>← Prev</button>
+        <span>Page ${state.page+1} of ${totalPages} (${closedAll.length} trades)</span>
+        <button id="nextPg" ${state.page>=totalPages-1?'disabled':''}>Next →</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('searchBox').addEventListener('input', e => { state.search = e.target.value; state.page = 0; renderUni(); });
+  document.getElementById('sigFilter').addEventListener('change', e => { state.signalFilter = e.target.value; state.page = 0; renderUni(); });
+  document.getElementById('sortSel').addEventListener('change', e => { state.sort = e.target.value; state.page = 0; renderUni(); });
+  document.getElementById('prevPg').addEventListener('click', () => { if (state.page>0){ state.page--; renderUni(); } });
+  document.getElementById('nextPg').addEventListener('click', () => { if (state.page<totalPages-1){ state.page++; renderUni(); } });
+}
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-selected','false'); });
+    t.classList.add('active'); t.setAttribute('aria-selected','true');
+    state.uni = t.dataset.uni;
+    state.page = 0; state.search = ''; state.signalFilter = 'ALL';
+    renderUni();
+  });
+  t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } });
+});
+
+try {
+  if (typeof window.DRYRUN_DATA === 'undefined') throw new Error('no data');
+  DATA = window.DRYRUN_DATA;
+  document.getElementById('asof').textContent =
+    `Tracking from ${DATA.start_date} (fresh start — nothing before this date counts), data current to ${DATA.generated_at}. Paper trading only — no real orders placed. Rule: enter on every REV / MOM / REBOUND fire, Rs${DATA.trade_size.toLocaleString('en-IN')}/trade, no sizing, one open position per stock. Exit: +7% arms a 2% trailing stop, else −10% hard stop, else 30-day timeout. Combined REBOUND is tracked here even though it's switched off in the live scanner.`;
+  renderGrandCards();
+  renderUni();
+} catch (err) {
+  document.getElementById('uniContent').innerHTML = '<p class="note">Could not load trade data — dashboard_data.js must sit in the same folder as this file.</p>';
+}
+</script>
+</body>
+</html>
