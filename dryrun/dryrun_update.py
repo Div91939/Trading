@@ -635,6 +635,67 @@ def run_book(stocks, start_date=None, max_open="default", priority=None, entry_m
     return closed, openp, pending, skipped
 
 
+def ratchet_stop_path(s, entry_idx, end_idx, entry_price, trail_pct):
+    """Display only (dashboard trade charts): the level each day's CLOSE was
+    judged against under the ratchet exit, entry_idx..end_idx inclusive (the
+    entry day shows the starting -10% stop). Mirrors simulate_ratchet's
+    stop/lock/trail updates; the -20% intraday backstop is separate."""
+    h, c = s["h"], s["c"]
+    tw = trail_pct / 100
+    stop = entry_price * (1 - HARD_STOP_PCT / 100)
+    lock_lvl = entry_price * (1 + RATCHET_LOCK_PCT / 100)
+    arm_lvl = entry_price * (1 + RATCHET_ARM_PCT / 100)
+    armed, peak, extended = False, entry_price, False
+    out = [stop]
+    for k, j in enumerate(range(entry_idx + 1, end_idx + 1), 1):
+        out.append(max(stop, peak * (1 - tw)) if armed else stop)
+        if not armed and h[j] >= arm_lvl:
+            armed, peak = True, c[j]
+        elif armed and c[j] > peak:
+            peak = c[j]
+        if h[j] >= arm_lvl:
+            stop = max(stop, lock_lvl)
+        if (not extended and armed and k >= RATCHET_WINNER_DAYS
+                and RATCHET_LONG_TRAIL_PCT is not None):
+            extended, tw = True, RATCHET_LONG_TRAIL_PCT / 100
+    return out
+
+
+def attach_chart_info(stocks, closed, openp):
+    """Adds trail_pct and stop_path to each deal for the dashboard's
+    click-a-trade candlestick chart. Doesn't change any result."""
+    by_key = {(s["universe"], s["name"]): s for s in stocks}
+    for t, is_open in [(t, False) for t in closed] + [(t, True) for t in openp]:
+        s = by_key[(t["universe"], t["stock"])]
+        e = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(t["entry_date"]))))
+        fire = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(t["fire_date"]))))
+        end = len(s["c"]) - 1 if is_open else int(np.searchsorted(
+            s["dates"], np.datetime64(pd.Timestamp(t["exit_date"]))))
+        t["trail_pct"] = trail_pct_for(s["atr_pct"][fire])
+        t["stop_path"] = ([round(float(v), 2) for v in ratchet_stop_path(s, e, end, t["entry_price"], t["trail_pct"])]
+                          if EXIT_MODE == "ratchet" else None)
+
+
+def chart_prices(stocks, views, pad_bars=25):
+    """OHLC for every stock with a deal in any view, from pad_bars before its
+    first entry to the latest bar: {"universe:NAME": {d, o, h, l, c}}."""
+    first = {}
+    for v in views.values():
+        for t in v["total"]["deals"]:
+            k = (t["universe"], t["stock"])
+            first[k] = min(first.get(k, t["entry_date"]), t["entry_date"])
+    out = {}
+    for s in stocks:
+        k = (s["universe"], s["name"])
+        if k not in first:
+            continue
+        a = max(0, int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(first[k])))) - pad_bars)
+        r = lambda arr: [round(float(x), 2) for x in arr[a:]]
+        out[f"{k[0]}:{k[1]}"] = dict(d=[_dt(x) for x in s["dates"][a:]],
+                                     o=r(s["o"]), h=r(s["h"]), l=r(s["l"]), c=r(s["c"]))
+    return out
+
+
 def run_all(start_date=None, **kw):
     """Collect both universes and run the shared book. Returns
     (closed, open, pending, skipped, combined_series, smallcap_series)."""
@@ -1069,6 +1130,7 @@ def build_view(stocks, c_series, s_series, start_date):
     """Everything the dashboard shows, for a book that started on start_date."""
     closed, openp, pending, skipped = run_book(stocks, start_date=start_date)
     add_benchmarks(closed, stocks, start_date)
+    attach_chart_info(stocks, closed, openp)
     a_closed, a_open, a_skipped = run_addons(stocks, closed, openp)   # one shared pot across universes
     pick = lambda rows, u: [r for r in rows if r["universe"] == u]
     c_closed, c_open, s_closed, s_open = (pick(closed, "combined"), pick(openp, "combined"),
@@ -1129,6 +1191,10 @@ def main():
         f.write("window.DRYRUN_VIEWS = ")
         json.dump(views, f)
         f.write(";\nwindow.DRYRUN_DATA = window.DRYRUN_VIEWS.live;\n")
+        # daily bars for the click-a-trade candlestick charts
+        f.write("window.DRYRUN_PRICES = ")
+        json.dump(chart_prices(stocks, views), f, separators=(",", ":"))
+        f.write(";\n")
 
 
 if __name__ == "__main__":

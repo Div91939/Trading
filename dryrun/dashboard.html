@@ -105,6 +105,25 @@
   .barchart .bar-fill{height:100%; border-radius:3px;}
   .barchart .bar-val{width:70px; text-align:right; font-size:11px; font-family:var(--mono); color:var(--text-dim); flex-shrink:0;}
 
+  tr.dealrow{cursor:pointer;}
+  tr.dealrow:focus-visible td{background:var(--panel2); outline:none;}
+  .modal-bg{position:fixed; inset:0; background:#000a; display:flex; align-items:center; justify-content:center;
+            padding:16px; z-index:50;}
+  .modal{background:var(--panel); border:1px solid var(--border); border-radius:14px; width:min(1100px,100%);
+         max-height:calc(100vh - 32px); overflow:auto; padding:16px 18px;}
+  .modal-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:6px;}
+  .modal-head h3{margin:0; font-family:'Space Grotesk',sans-serif; font-size:19px;}
+  .modal-close{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:8px;
+               font:inherit; font-size:13px; padding:5px 11px; cursor:pointer;}
+  .modal-facts{display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--text-dim); margin:4px 0 10px;}
+  .modal-facts b{color:var(--text); font-family:var(--mono); font-weight:500;}
+  .legend{display:flex; flex-wrap:wrap; gap:6px 16px; font-size:11.5px; color:var(--text-dim); margin-top:8px;}
+  .legend i{display:inline-block; width:14px; height:0; border-top:2px solid; vertical-align:middle; margin-right:5px;}
+  .chartbox{position:relative;}
+  .chartbox svg{display:block; width:100%; height:auto;}
+  .tip{position:absolute; pointer-events:none; background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+       padding:6px 9px; font-family:var(--mono); font-size:11.5px; line-height:1.5; white-space:nowrap; display:none;}
+
   footer{margin-top:28px; color:var(--text-faint); font-size:11.5px; line-height:1.6;}
 </style>
 </head>
@@ -473,7 +492,7 @@ function renderDeals(block){
 
   return `
   <div class="panel">
-    <h2>All deals <span class="tag">${rows.length} matching</span></h2>
+    <h2>All deals <span class="tag">${rows.length} matching · click a row for its chart</span></h2>
     <div class="controls">
       <input type="text" id="dealSearch" placeholder="Search stock or signal…" value="${esc(state.search)}">
       <select id="statusFilter">
@@ -487,7 +506,7 @@ function renderDeals(block){
       <thead><tr>${cols.map(([k,label])=>`<th data-key="${k}" class="${state.sortKey===k?'sorted':''}">${label}${state.sortKey===k ? (state.sortDir===1?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead>
       <tbody>
         ${pageRows.length ? pageRows.map(d=>`
-          <tr>
+          <tr class="dealrow" tabindex="0" title="Show chart" data-deal="${esc(d.universe + '|' + d.stock + '|' + d.entry_date)}">
             <td>${esc(d.stock)} <span class="note">${esc(d.universe)}</span></td>
             <td>${signalPill(d.signal)}</td>
             <td>${statusBadge(d)}</td>
@@ -567,12 +586,162 @@ function render(){
     document.getElementById('statusFilter').addEventListener('change', e => { state.statusFilter = e.target.value; state.page = 0; render(); });
     document.getElementById('prevPage').addEventListener('click', () => { state.page = Math.max(0, state.page-1); render(); });
     document.getElementById('nextPage').addEventListener('click', () => { state.page += 1; render(); });
+    document.querySelectorAll('tr.dealrow').forEach(tr => {
+      const open = () => {
+        const [u, s, e] = tr.getAttribute('data-deal').split('|');
+        const d = block.deals.find(x => x.universe === u && x.stock === s && x.entry_date === e);
+        if (d) openDealChart(d, block);
+      };
+      tr.addEventListener('click', open);
+      tr.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+    });
     document.querySelectorAll('th[data-key]').forEach(th => th.addEventListener('click', () => {
       const k = th.getAttribute('data-key');
       if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = -1; }
       render();
     }));
   }
+}
+
+// ── Click-a-trade candlestick chart ─────────────────────────────────────
+// One candle per trading day, from ~15 days before the buy to ~10 after the
+// sell (or the latest bar for an open trade). Shows the buy, the sell, the
+// stop level each close was judged against, the +15% arm line and add-ons.
+const PRICES = window.DRYRUN_PRICES || {};
+const C_UP = '#34d399', C_DN = '#f87171', C_STOP = '#fbbf24', C_ARM = '#a78bfa', C_BUY = '#5b8def', C_ADD = '#22d3ee';
+
+function dealChartSVG(d, block){
+  const P = PRICES[d.universe + ':' + d.stock];
+  if (!P) return null;
+  const ei = P.d.indexOf(d.entry_date);
+  const endDate = d.status === 'closed' ? d.exit_date : d.mark_date;
+  const xi = P.d.indexOf(endDate);
+  if (ei < 0 || xi < 0) return null;
+  const a = Math.max(0, ei - 15), b = Math.min(P.d.length - 1, xi + 10);
+  const n = b - a + 1;
+  const addons = (block.addons && block.addons.deals || []).filter(x =>
+    x.universe === d.universe && x.stock === d.stock && x.parent_entry_date === d.entry_date);
+  const e = d.entry_price, arm = e * 1.15, backstop = e * 0.8;
+  const sp = d.stop_path || [];
+  let lo = Infinity, hi = -Infinity;
+  for (let i = a; i <= b; i++){ lo = Math.min(lo, P.l[i]); hi = Math.max(hi, P.h[i]); }
+  for (const v of sp) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  hi = Math.max(hi, arm); lo = Math.min(lo, e * 0.9);
+  const padY = (hi - lo) * 0.06; lo -= padY; hi += padY;
+  const W = 1040, H = 440, L = 8, R = 62, T = 14, B = 30;
+  const cw = (W - L - R) / n;
+  const X = i => L + (i - a + 0.5) * cw;
+  const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const out = [];
+  // holding period shade
+  out.push(`<rect x="${X(ei) - cw/2}" y="${T}" width="${(xi - ei + 1) * cw}" height="${H - T - B}" fill="${C_BUY}" opacity="0.07"/>`);
+  // y grid + labels
+  const step = niceStep((hi - lo) / 6);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step){
+    out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#262b36" stroke-width="1"/>`
+           + `<text x="${W - R + 6}" y="${Y(v) + 4}" fill="#6b7280" font-size="11" font-family="JetBrains Mono">${fmtPx(v)}</text>`);
+  }
+  // reference lines
+  const hline = (v, col, dash, label) => out.push(
+    `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-width="1" stroke-dasharray="${dash}" opacity="0.8"/>`
+    + `<text x="${L + 4}" y="${Y(v) - 4}" fill="${col}" font-size="10.5">${label}</text>`);
+  hline(arm, C_ARM, '4 4', '+15% (arms lock + trail)');
+  hline(e, '#9aa2b1', '2 4', 'entry');
+  if (backstop > lo) hline(backstop, C_DN, '2 5', '−20% intraday backstop');
+  // candles
+  for (let i = a; i <= b; i++){
+    const up = P.c[i] >= P.o[i], col = up ? C_UP : C_DN;
+    const y1 = Y(Math.max(P.o[i], P.c[i])), y2 = Y(Math.min(P.o[i], P.c[i]));
+    const bw = Math.max(1.5, cw * 0.62);
+    out.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(P.h[i])}" y2="${Y(P.l[i])}" stroke="${col}" stroke-width="1.2"/>`
+           + `<rect x="${X(i) - bw/2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${col}"/>`);
+  }
+  // stop path (step line), entry day .. exit/mark day
+  if (sp.length){
+    let p = '';
+    sp.forEach((v, k) => { const i = ei + k; if (i > b) return;
+      p += (k ? `H${X(i) - cw/2}V${Y(v)}` : `M${X(i) - cw/2},${Y(v)}`) + `H${X(i) + cw/2}`; });
+    out.push(`<path d="${p}" fill="none" stroke="${C_STOP}" stroke-width="2"/>`);
+  }
+  // markers
+  const tri = (x, y, dir, col, title) => {
+    const s = 9, pts = dir === 'up'
+      ? `${x},${y} ${x - s},${y + s * 1.6} ${x + s},${y + s * 1.6}`
+      : `${x},${y} ${x - s},${y - s * 1.6} ${x + s},${y - s * 1.6}`;
+    out.push(`<polygon points="${pts}" fill="${col}" stroke="#0b0d12" stroke-width="1.5"><title>${title}</title></polygon>`);
+  };
+  tri(X(ei), Y(e) + 2, 'up', C_BUY, `Buy ${fmtPx(e)} on ${d.entry_date}`);
+  addons.forEach(x => { const i = P.d.indexOf(x.buy_date); if (i >= a && i <= b)
+    out.push(`<circle cx="${X(i)}" cy="${Y(x.buy_price)}" r="5.5" fill="${C_ADD}" stroke="#0b0d12" stroke-width="1.5"><title>Add-on +${x.level_pct}% at ${fmtPx(x.buy_price)} on ${x.buy_date}</title></circle>`); });
+  if (d.status === 'closed') tri(X(xi), Y(d.exit_price) - 2, 'down', '#e8eaef', `Sell ${fmtPx(d.exit_price)} on ${d.exit_date}`);
+  // x labels
+  const every = Math.max(1, Math.round(n / 9));
+  for (let i = a; i <= b; i += every)
+    out.push(`<text x="${X(i)}" y="${H - 10}" fill="#6b7280" font-size="11" text-anchor="middle" font-family="JetBrains Mono">${P.d[i].slice(5)}</text>`);
+  // hover catcher
+  out.push(`<rect class="hover" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`);
+  return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily candlestick chart of ${esc(d.stock)} around this trade">${out.join('')}</svg>`,
+           P, a, b, ei, cw, L, W, sp };
+}
+function niceStep(raw){ const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function fmtPx(v){ return v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2); }
+
+function openDealChart(d, block){
+  const ch = dealChartSVG(d, block);
+  const closed = d.status === 'closed';
+  const [lab] = EXIT_STYLE[d.exit_reason] || [closed ? d.exit_reason : 'Open'];
+  const nAdd = (block.addons && block.addons.deals || []).filter(x => x.universe === d.universe && x.stock === d.stock && x.parent_entry_date === d.entry_date).length;
+  const facts = [
+    ['Signal', d.signal], ['Bought', `${d.entry_date} @ ${fmtPx(d.entry_price)}`],
+    closed ? ['Sold', `${d.exit_date} @ ${fmtPx(d.exit_price)}`] : ['Marked', `${d.mark_date} @ ${fmtPx(d.mark_price)}`],
+    [closed ? 'Exit' : 'Status', closed ? lab : (d.trailing_active ? 'open · trail active' : 'open')],
+    ['Held', `${d.hold_days} d`], [closed ? 'Return (net)' : 'Unrealized', fmtPct(d.return_pct)],
+    ['Trail width', d.trail_pct != null ? d.trail_pct.toFixed(1) + '%' : '—'],
+  ];
+  if (nAdd) facts.push(['Add-ons', String(nAdd)]);
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(d.stock)} trade chart">
+    <div class="modal-head"><h3>${esc(d.stock)} <span class="note">${esc(d.universe)}</span></h3>
+      <button class="modal-close" type="button">Close ✕</button></div>
+    <div class="modal-facts">${facts.map(([k, v]) => `<span>${k} <b class="${k.startsWith('Return') || k === 'Unrealized' ? pctClass(d.return_pct) : ''}">${esc(v)}</b></span>`).join('')}</div>
+    ${ch ? `<div class="chartbox">${ch.svg}<div class="tip"></div></div>
+      <div class="legend">
+        <span><i style="border-color:${C_BUY}; border-top-width:9px; width:9px"></i>Buy (fire-day close)</span>
+        <span><i style="border-color:#e8eaef; border-top-width:9px; width:9px"></i>Sell</span>
+        <span><i style="border-color:${C_STOP}"></i>Stop the close is checked against (−10% → +9% lock → trail)</span>
+        <span><i style="border-color:${C_ARM}; border-top-style:dashed"></i>+15% arms the lock and trail (on the day's high)</span>
+        ${nAdd ? `<span><i style="border-color:${C_ADD}; border-top-width:9px; width:9px; border-radius:50%"></i>Add-on buy</span>` : ''}
+        <span>Shaded = holding period</span>
+      </div>`
+      : `<p class="note">No price data for this trade in dashboard_data.js — re-run dryrun_update.py.</p>`}
+  </div>`;
+  document.body.appendChild(bg);
+  const prevFocus = document.activeElement;
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); if (prevFocus) prevFocus.focus(); };
+  const onKey = ev => { if (ev.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  bg.addEventListener('click', ev => { if (ev.target === bg) close(); });
+  bg.querySelector('.modal-close').addEventListener('click', close);
+  bg.querySelector('.modal-close').focus();
+  if (!ch) return;
+  const svg = bg.querySelector('svg'), tip = bg.querySelector('.tip'), box = bg.querySelector('.chartbox');
+  svg.querySelector('rect.hover').addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect();
+    const xv = (ev.clientX - r.left) / r.width * ch.W;
+    const i = Math.min(ch.b, Math.max(ch.a, ch.a + Math.floor((xv - ch.L) / ch.cw)));
+    const P = ch.P, k = i - ch.ei;
+    const chg = i > 0 ? (P.c[i] / P.c[i - 1] - 1) * 100 : null;
+    const vsE = (P.c[i] / d.entry_price - 1) * 100;
+    tip.innerHTML = `${P.d[i]}<br>O ${fmtPx(P.o[i])} H ${fmtPx(P.h[i])}<br>L ${fmtPx(P.l[i])} C ${fmtPx(P.c[i])}`
+      + (chg !== null ? `<br>day ${fmtPct(chg, 1)}` : '')
+      + (k >= 0 && k < ch.sp.length ? `<br>vs buy ${fmtPct(vsE, 1)} · stop ${fmtPx(ch.sp[k])}` : '');
+    tip.style.display = 'block';
+    const bx = box.getBoundingClientRect();
+    let left = ev.clientX - bx.left + 14; if (left + 190 > bx.width) left -= 210;
+    tip.style.left = left + 'px'; tip.style.top = (ev.clientY - bx.top + 10) + 'px';
+  });
+  svg.querySelector('rect.hover').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
 }
 
 function wireTabs(){
