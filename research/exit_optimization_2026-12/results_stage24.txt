@@ -1,0 +1,67 @@
+Stage 24: early trail + re-buy.
+EARLY TRAIL: once a CLOSE reaches +ARM% above the buy, a trail sits TRAIL%
+below the highest close since then (checked on the close, sold at that close).
+If the day's HIGH later reaches +15% the live rules take over (+9% lock, 3x ATR
+trail on closes, 60/long-trail rules) and the early trail is dropped. Below
++ARM% nothing changes (-10% close stop, -20% backstop, 45 days).
+RE-BUY: after an early-trail sale the stock is watched for WATCH trading days;
+the first close ABOVE the sale price buys it again at that close (new Rs 20k
+position, same rules, can repeat). Re-buys need a free slot in the Rs 10L book
+and go ahead of new fires that day; MOM first as live; add-ons as live, on
+each position. A fresh REV/MOM fire on a watched stock is taken as a normal
+entry. Validation: with both rules off this book reproduces the live book.
+Run: python run_stage24.py -> results_stage24.txt
+Validation passed: rules off reproduces the live book (trades, open positions, P&L).
+buys = all buys incl. re-buys; signals = original fires taken; early_pct/early_avg = % of buys sold by the early trail and their avg net %; rebuy_avg = avg net % of re-buy positions; avg/core per buy; per_signal = total net % per original signal (its buy + all re-buys, Rs 20k each); P&L Rs lakh incl. open
+                                                 buys  rebuys  signals  stopped  early_pct  early_avg  rebuy_avg    win   avg  median  core  per_signal  per_signal_core   hold  main_L  add_L  system_L
+window     rule                                                                                                                                                                                         
+2022-07 -> LIVE                                  1627       0     1627    40.07       0.00        NaN        NaN  55.07  7.50    3.94  1.53        7.50             1.53  30.87   25.17  38.55     63.72
+           +3% arms 2% trail, no re-buy          2689       0     2689    22.20      55.93       2.74        NaN  67.13  4.24    2.07  0.20        4.24             0.20  14.66   23.11  40.06     63.17
+           +3% arms 2% trail, re-buy 5d (ASKED)  3231    1063     2168    23.96      54.81       2.62       2.66  65.12  3.59    1.91 -0.18        5.34             0.56  14.88   23.57  46.78     70.35
+           +3% arms 2% trail, re-buy 10d         3255    1122     2133    24.70      53.86       2.69       2.56  64.30  3.39    1.88 -0.29        5.18             0.36  14.91   22.47  47.09     69.57
+           +3% arms 3% trail, re-buy 5d          2891     810     2081    24.42      49.64       1.78       2.47  59.05  4.39    1.30 -0.09        6.10             0.67  17.02   25.80  44.29     70.09
+           +5% arms 2% trail, re-buy 5d          2686     689     1997    29.60      43.52       4.17       3.49  65.79  4.55    3.34  0.07        6.12             0.71  18.28   24.88  47.30     72.18
+           +5% arms 3% trail, re-buy 5d          2501     560     1941    29.91      39.74       3.17       3.61  64.37  4.65    2.54  0.14        6.00             0.80  19.90   23.85  46.02     69.87
+2026       LIVE                                   342       0      342    47.66       0.00        NaN        NaN  48.25  4.77   -2.30 -0.35        4.77            -0.35  29.92    3.99   4.92      8.91
+           +3% arms 2% trail, no re-buy           625       0      625    26.24      55.36       2.58        NaN  62.40  4.04    1.36 -0.59        4.04            -0.59  14.56    5.35   7.78     13.14
+           +3% arms 2% trail, re-buy 5d (ASKED)   700     183      517    27.43      54.00       2.34       3.04  60.86  2.20    1.09 -0.98        2.98            -1.00  14.74    3.48  10.30     13.78
+           +3% arms 2% trail, re-buy 10d          695     191      504    28.35      52.52       2.42       3.40  60.14  2.54    1.05 -0.95        3.50            -0.79  14.92    3.92  10.22     14.15
+           +3% arms 3% trail, re-buy 5d           658     151      507    26.90      50.61       1.62       3.39  55.47  3.90    0.63 -0.95        5.06            -0.75  15.77    5.47   9.44     14.91
+           +5% arms 2% trail, re-buy 5d           602     131      471    33.39      43.36       3.85       6.21  62.79  2.91    2.82 -0.81        3.72            -0.77  17.22    4.02  12.79     16.81
+           +5% arms 3% trail, re-buy 5d           561     102      459    33.51      40.64       2.82       4.96  60.43  2.98    1.95 -1.08        3.64            -1.02  18.42    3.90  12.12     16.02
+
+Avg net % per buy by entry year:
+                                                 avg2022  avg2023  avg2024  avg2025  avg2026
+window     rule                                                                             
+2022-07 -> LIVE                                     2.77    19.14     7.10     1.71     7.57
+           +3% arms 2% trail, no re-buy             2.31     9.80     4.57     1.05     3.87
+           +3% arms 2% trail, re-buy 5d (ASKED)     1.91     8.67     4.16     0.62     2.75
+           +3% arms 2% trail, re-buy 10d            1.86     8.35     3.77     0.55     2.66
+           +3% arms 3% trail, re-buy 5d             2.22    11.30     4.40     1.00     3.76
+           +5% arms 2% trail, re-buy 5d             2.39    11.29     4.66     1.08     3.80
+           +5% arms 3% trail, re-buy 5d             2.32    13.21     4.64     1.04     3.19
+2026       LIVE                                      NaN      NaN      NaN      NaN     4.77
+           +3% arms 2% trail, no re-buy              NaN      NaN      NaN      NaN     4.04
+           +3% arms 2% trail, re-buy 5d (ASKED)      NaN      NaN      NaN      NaN     2.20
+           +3% arms 2% trail, re-buy 10d             NaN      NaN      NaN      NaN     2.54
+           +3% arms 3% trail, re-buy 5d              NaN      NaN      NaN      NaN     3.90
+           +5% arms 2% trail, re-buy 5d              NaN      NaN      NaN      NaN     2.91
+           +5% arms 3% trail, re-buy 5d              NaN      NaN      NaN      NaN     2.98
+
+Realized system P&L (main + add-ons) by entry year, Rs L:
+                                                 sys2022  sys2023  sys2024  sys2025  sys2026
+window     rule                                                                             
+2022-07 -> LIVE                                     0.58    31.45    14.08     8.40     7.66
+           +3% arms 2% trail, no re-buy            -0.03    31.49    15.13     5.54    10.33
+           +3% arms 2% trail, re-buy 5d (ASKED)     0.21    30.31    16.15     6.64    16.02
+           +3% arms 2% trail, re-buy 10d            0.19    30.33    16.17     7.01    15.12
+           +3% arms 3% trail, re-buy 5d             1.23    31.17    15.86     7.53    13.52
+           +5% arms 2% trail, re-buy 5d             0.43    33.08    15.88     6.42    15.32
+           +5% arms 3% trail, re-buy 5d             0.93    29.74    16.75     7.12    14.10
+2026       LIVE                                     0.00     0.00     0.00     0.00     7.40
+           +3% arms 2% trail, no re-buy             0.00     0.00     0.00     0.00    12.44
+           +3% arms 2% trail, re-buy 5d (ASKED)     0.00     0.00     0.00     0.00    12.76
+           +3% arms 2% trail, re-buy 10d            0.00     0.00     0.00     0.00    13.39
+           +3% arms 3% trail, re-buy 5d             0.00     0.00     0.00     0.00    14.20
+           +5% arms 2% trail, re-buy 5d             0.00     0.00     0.00     0.00    15.69
+           +5% arms 3% trail, re-buy 5d             0.00     0.00     0.00     0.00    14.82

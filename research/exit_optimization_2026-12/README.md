@@ -693,3 +693,21 @@ levels were crossed. Decision (13 Dec 2026): keep signal and buy at the close
 **Lesson for future tests:** the add-on book is concentrated (top 5 parent
 trades = 60–70% of add-on P&L), so a system gain that comes from add-ons
 needs a per-parent check before it is believed.
+
+## Stages 24–27 (13 Dec 2026): reducing stop-outs
+
+The user's goal is fewer trades that go green, then fall to the −10% stop.
+**Part A of stage 25:** 70% of live stop-outs closed above the buy first, but
+most were only 0–5% up (40% of all stop-outs). Only 7% closed at +10–15%.
+
+| Stage | Test | Result (Jul 2022 →, live = avg 7.50%, core 1.53%, main Rs 25.2L, system Rs 63.7L) |
+|---|---|---|
+| 24 | Early 2% trail from +3% (live rules from +15%), re-buy within 5 days on a close above the sale price | Stop-outs 40% → 24%, but avg 3.59%, core −0.18%. It cuts the big winners (63 of 186 live +30% winners sold early; re-buys at higher prices get shaken out again: TITAGARH Sep-23 +31% → −8%). System gain is add-on luck (STLTECH Rs 9.9L). Two bugs fixed: watch started at the buy, and repeat MOM fires erased the watch |
+| 25 | Arm the lock/trail at +10% or +12% instead of +15% | +10% → +9% lock: 51% of trades end at the lock, avg 4.46%, 2026 main Rs 2.0L vs 4.0L. +12% → +9% is the closest (2026 better, full period worse). Not adopted |
+| 26 | Wider stop on the current system (backstop 10 points below) | −15%: stopped 25%, avg 8.33%, core 2.08%, main Rs 24.0L, system Rs 68.2L, losers held 30 vs 19 days. −20%/−25%: more time exits at −4% to −6% |
+| 27 | Time cut: sell at day Y if +X% not made (NEVER = best close, NOW = day-Y close), on −10% and −15% stops | On −10% every cut lowers avg/core. **−15% stop + sell at day 10 if never closed above the buy:** stopped 19.4%, avg 8.06%, core 2.19%, main Rs 24.8L; core beats live in 4 of 5 years (2025 slightly lower); day-15 version beats live in all 5. Picked from a 60-rule grid: in-sample |
+
+**Open question (to resume):** walk-forward check of the −15% stop + day-10/15
+"never closed above the buy" cut (pick using earlier years only, test on the
+next year). If it holds up, consider it for the dry run (the user decided on
+12 Dec to keep −10%; this is new evidence, the user's call).
