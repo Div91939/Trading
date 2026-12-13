@@ -1,0 +1,32 @@
+Stage 22: buy at the NEXT day's open instead of the fire-day close.
+The signal is only known at the fire-day close, so the earliest open you can
+buy at is the next morning's (an AMO / pre-open order). Selling is unchanged:
+the ratchet exit already sells at the close (stop, lock, trail, time limit);
+only the -20% backstop is intraday. Stops/locks/add-on levels are measured
+from the actual buy price. Rs 20k, Rs 10L book, MOM first, add-ons as live.
+Run: python run_stage22.py -> results_stage22.txt
+next_gap = fire-day close -> next open, % (avg / median, trades taken); skipped_uc = next-open bar locked at the upper circuit (can't buy); buyday_events = trades whose buy day itself hit -10% on the close / -20% low / +15% high (the engine only starts checking the day after the buy); P&L Rs lakh incl. open; core = avg without the best 5%
+                                      trades  skipped_full  skipped_uc  next_gap_avg  next_gap_med  stopped    win   avg  median  core  main_L  add_L  system_L  buyday_events
+window     entry                                                                                                                                                              
+2022-07 -> buy fire-day close (live)    1627          2381          26          0.98          0.26    40.07  55.07  7.50    3.94  1.53   25.17  38.55     63.72              0
+           buy next day's open          1631          2286          16          0.45          0.32    41.88  52.85  6.42    2.90  0.72   21.69  43.11     64.80             23
+2026       buy fire-day close (live)     342           714           1          0.38          0.21    47.66  48.25  4.77   -2.30 -0.35    3.99   4.92      8.91              0
+           buy next day's open           355           704           3          0.43          0.23    48.45  45.92  3.26   -5.43 -1.42    2.98   5.40      8.38              6
+
+Avg net % per trade by entry year:
+                                      avg2022  avg2023  avg2024  avg2025  avg2026
+window     entry                                                                 
+2022-07 -> buy fire-day close (live)     2.77    19.14     7.10     1.71     7.57
+           buy next day's open           3.32    20.23     5.18     1.64     3.67
+2026       buy fire-day close (live)      NaN      NaN      NaN      NaN     4.77
+           buy next day's open            NaN      NaN      NaN      NaN     3.26
+
+Realized system P&L (main + add-ons) by entry year, Rs L:
+                                      sys2022  sys2023  sys2024  sys2025  sys2026
+window     entry                                                                 
+2022-07 -> buy fire-day close (live)     0.58    31.45    14.08     8.40     7.66
+           buy next day's open           0.77    33.57    14.75     7.65     6.58
+2026       buy fire-day close (live)     0.00     0.00     0.00     0.00     7.40
+           buy next day's open           0.00     0.00     0.00     0.00     6.97
+
+Same fire taken in both books (2022-07 ->): 1052 trades. Buy price at the open vs the close: avg +0.46%, median +0.31%, open higher in 62%. Net return difference (open - close): avg -0.39 pts, median -0.20; same exit day in 62%.

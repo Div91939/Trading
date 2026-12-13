@@ -1,0 +1,23 @@
+Stage 20: tight stop. The live -10% close stop moved to -3% (also -5%, -7%
+for context); everything else live (close-checked, -20% intraday backstop,
++15% -> +9% lock and ATR trail, 45/60-day rules, add-ons, Rs 10L book).
+Run: python run_stage20.py -> results_stage20.txt
+stop_avg = avg net % of stopped trades; stop_days = median days to the stop; stop_loss_L = their total P&L; reached15 = % ending via the +15% lock/trail; charges_L = total charges paid (main book); P&L Rs lakh incl. open
+                        trades  fires_skipped  stopped  stop_avg  stop_days  stop_loss_L  reached15    win   avg  median  core  charges_L   hold  main_L  add_L  system_L
+window     stop                                                                                                                                                          
+2022-07 -> -10% (live)    1627           2381    40.07    -12.31       14.0       -16.05      49.91  55.07  7.50    3.94  1.53       1.01  30.87   25.17  38.55     63.72
+           -7%            1945           1974    49.77     -9.34        9.0       -18.09      44.78  47.71  6.10   -5.01  0.46       1.20  25.51   24.69  38.10     62.80
+           -5%            2262           1692    57.43     -7.37        7.0       -19.14      39.61  41.03  4.86   -5.59 -0.09       1.39  21.65   22.78  37.41     60.20
+           -3%            2821           1250    65.69     -5.24        4.0       -19.43      32.93  33.71  4.12   -3.90 -0.60       1.73  16.61   24.09  46.99     71.08
+2026       -10% (live)     342            714    47.66    -11.91       14.0        -3.88      44.74  48.25  4.77   -2.30 -0.35       0.21  29.92    3.99   4.92      8.91
+           -7%             421            634    58.91     -8.97       10.0        -4.45      37.29  39.19  2.94   -7.60 -1.51       0.26  24.40    3.41   5.07      8.48
+           -5%             525            498    63.43     -6.94        7.0        -4.62      35.43  35.24  2.78   -5.75 -1.44       0.32  19.38    3.71   5.87      9.57
+           -3%             666            404    72.67     -5.03        4.0        -4.86      26.73  27.03  3.42   -4.01 -1.68       0.41  14.61    5.41   7.52     12.93
+
+Realized system P&L by entry year (Rs L), Jul 2022 window:
+             sys2022  sys2023  sys2024  sys2025  sys2026
+stop                                                    
+-10% (live)     0.58    31.45    14.08     8.40     7.66
+-7%             0.82    27.75    16.93     8.98     6.61
+-5%             1.23    28.35    14.99     8.05     6.44
+-3%             1.65    33.88    13.93     9.03    11.44

@@ -1,0 +1,49 @@
+Stage 23: signals decided at the OPEN, bought at that open.
+REV and MOM are re-evaluated as seen at ~9:15: on the fire day the bar is the
+day's open only (open = high = low = close = open; history before it is
+real), using the live rules unchanged (morning_fires.py). A fire buys at that
+same open. Exit unchanged (ratchet, checked on closes, starting with the buy
+day's own close/low/high), Rs 20k, Rs 10L book, MOM first, add-ons as live.
+Slots freed by a sell at day d's close are NOT available at day d's open.
+The trail width uses the ATR known the evening before.
+Compared with the live book (signal at the close, bought at that close).
+Run: python morning_fires.py morning; python run_stage23.py -> results_stage23.txt
+Every fire, Jul 2022 -> now (before the budget): same day at both | close only | open only
+  REV: 3432 | 3544 | 1459
+  MOM: 560 | 1188 | 286
+
+Books (P&L Rs lakh incl. open; core = avg net % without the best 5% of trades):
+                                             trades   rev  mom  skipped_full  stopped    win    avg  median  core  avg_REV  avg_MOM   hold  main_L  add_L  system_L
+window     book                                                                                                                                                    
+2022-07 -> LIVE: signal at close, buy close    1627  1295  332          2381    40.07  55.07   7.50    3.94  1.53     7.05     9.26  30.87   25.17  38.55     63.72
+           signal at open, buy open            1546  1353  193          1087    39.65  55.37   7.08    4.09  1.08     6.37    12.05  28.27   22.51  48.56     71.07
+             open: REV only                    1439  1439    0           952    38.64  56.15   6.49    4.42  0.98     6.49      NaN  29.11   19.30  39.81     59.11
+             open: MOM only                     327     0  327             0    47.71  49.54   8.93   -0.27  0.34      NaN     8.93  20.11    5.83  52.71     58.54
+2026       LIVE: signal at close, buy close     342   291   51           714    47.66  48.25   4.77   -2.30 -0.35     4.65     5.44  29.92    3.99   4.92      8.91
+           signal at open, buy open             335   305   30           278    45.37  48.36   1.60   -2.03 -1.93     1.38     3.89  26.36    1.70   0.64      2.34
+             open: REV only                     316   316    0           269    45.89  47.15   1.49   -3.73 -2.08     1.49      NaN  27.36    1.58   1.18      2.76
+             open: MOM only                      47     0   47             0    44.68  51.06  11.01    1.89  0.78      NaN    11.01  21.66    1.03  10.66     11.69
+
+Avg net % per trade by entry year:
+                                             avg2022  avg2023  avg2024  avg2025  avg2026
+window     book                                                                         
+2022-07 -> LIVE: signal at close, buy close     2.77    19.14     7.10     1.71     7.57
+           signal at open, buy open             3.72    21.93     7.34     2.46     2.09
+             open: REV only                     4.43    22.76     5.67     2.54     1.53
+             open: MOM only                     2.35    18.11     5.67     1.92    11.01
+2026       LIVE: signal at close, buy close      NaN      NaN      NaN      NaN     4.77
+           signal at open, buy open              NaN      NaN      NaN      NaN     1.60
+             open: REV only                      NaN      NaN      NaN      NaN     1.49
+             open: MOM only                      NaN      NaN      NaN      NaN    11.01
+
+Realized system P&L (main + add-ons) by entry year, Rs L:
+                                             sys2022  sys2023  sys2024  sys2025  sys2026
+window     book                                                                         
+2022-07 -> LIVE: signal at close, buy close     0.58    31.45    14.08     8.40     7.66
+           signal at open, buy open             0.34    39.13    15.48    12.60     2.53
+             open: REV only                     0.75    37.67     6.11    12.31     1.26
+             open: MOM only                    -0.16    27.03    18.35     1.74    11.59
+2026       LIVE: signal at close, buy close     0.00     0.00     0.00     0.00     7.40
+           signal at open, buy open             0.00     0.00     0.00     0.00     1.35
+             open: REV only                     0.00     0.00     0.00     0.00     1.75
+             open: MOM only                     0.00     0.00     0.00     0.00    11.69

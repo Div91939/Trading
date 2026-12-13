@@ -1,0 +1,22 @@
+Stage 21: keep budget free for washed-out days.
+Tiers as Stage 18 (walk-forward cuts from earlier years only):
+  HIGH (washed out) = breadth <= 20th pct, or fires that day >= 80th pct
+  LOW (lone signal, ordinary market), NORMAL = the rest.
+Reserve: NORMAL/LOW fires may only be taken while open main-book capital stays
+within a fraction of Rs 10L; HIGH fires may use all Rs 10L (+ an optional
+extra pot only HIGH days can use). Stake Rs 20k, live exit, add-ons as live.
+Entries from 1 Jan 2023. Run: python run_stage21.py -> results_stage21.txt
+Entries 1 Jan 2023 -> now. high/normal/low_n = trades taken per tier; high_skipped = washed-out fires refused; cap_used_L = avg main-book capital in use; main_ret_on_cap_pa = main-book P&L per rupee in use per year; main20xx = realized main-book P&L by entry year; P&L Rs lakh incl. open
+                                                    trades  high_n  normal_n  low_n  high_skipped  stopped   avg  stop_loss_L  cap_used_L  main_ret_on_cap_pa  main_L  add_L  system_L  main2023  main2024  main2025  main2026
+variant                                                                                                                                                                                                                       
+LIVE (no reserve)                                     1473     577       565    331          1082    41.00  7.86       -14.84        9.08               64.45   23.92  37.52     61.44     11.68      5.74      1.21      4.53
+others up to 90% of Rs 10L                            1372     625       456    291          1050    40.23  7.94       -13.65        8.46               64.73   22.38  38.83     61.21     11.33      5.16      1.07      4.24
+others up to 80% of Rs 10L                            1261     675       352    234          1039    39.73  8.44       -12.48        7.93               67.21   21.79  39.44     61.23     10.82      4.77      1.31      4.38
+others up to 70% of Rs 10L                            1201     728       279    194           980    40.13  7.60       -12.01        7.44               61.98   18.86  35.50     54.35     10.03      4.63      0.83      2.77
+others up to 60% of Rs 10L                            1122     760       207    155           964    38.77  7.55       -10.83        7.01               61.25   17.54  24.19     41.74      8.88      5.09      0.14      2.83
+others up to 50% of Rs 10L                            1054     787       145    122           922    39.37  7.84       -10.37        6.62               63.02   17.04  22.94     39.98      9.03      3.87      0.45      3.19
+NORMAL full, LOW up to 70%                            1406     599       742     65          1093    39.26  8.11       -13.64        8.61               66.41   23.37  40.30     63.67     11.60      4.91      1.02      5.27
+NORMAL full, LOW up to 50%                            1399     604       769     26          1083    39.74  7.95       -13.73        8.51               65.29   22.70  40.26     62.96     11.60      4.91      0.95      4.80
+no reserve + extra Rs 2L for washed-out days only     1534     768       480    286           660    39.96  7.89       -15.10        9.57               63.33   24.76  37.34     62.10     12.51      6.09      1.00      4.60
+no reserve + extra Rs 5L for washed-out days only     1628     938       426    264           208    39.50  8.11       -15.87       10.14               65.56   27.18  44.63     71.81     12.92      6.54      0.44      6.51
+others up to 80% + extra Rs 2L for washed-out days    1373     850       315    208           641    38.09  7.68       -13.02        8.56               61.95   21.67  33.07     54.73     11.41      5.72      0.54      3.42

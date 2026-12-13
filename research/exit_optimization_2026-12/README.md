@@ -524,3 +524,172 @@ Judged on the whole system: main book (Rs 10L) plus the add-on ladder (from
   comes from the long runners, and long holds block budget slots.
 - 2022 and 2026 are lower. 2026 is understated because extended trades still
   open at the data end aren't counted.
+
+## Stage 10: stop-loss sensitivity of the live system (`run_stage10.py`, uses the dry-run engine)
+
+Main book plus add-on book, P&L including open positions at the latest close.
+
+| Change (one at a time) | Window | Stopped | Main avg | Main core | Main win % | Main P&L | Add-on avg | Add-on P&L | System P&L |
+|---|---|---|---|---|---|---|---|---|---|
+| **Live** (10% trail after day 60, −10% stop) | 2022-07 → | 40.9% | 6.89% | 1.14% | 54.0 | Rs 23.9L | 10.5% | Rs 39.7L | **Rs 63.6L** |
+| | 2026 | 45.5% | 4.44% | −0.32% | 49.7 | Rs 3.8L | 4.1% | Rs 3.6L | **Rs 7.4L** |
+| Trail 5% after day 60 | 2022-07 → | 40.9% | 6.49% | 1.16% | 53.5 | Rs 23.8L | 9.2% | Rs 40.0L | Rs 63.8L |
+| | 2026 | 48.5% | 3.86% | −0.74% | 46.4 | Rs 3.5L | 5.6% | Rs 4.6L | Rs 8.0L |
+| Trail 20% after day 60 | 2022-07 → | 41.1% | 8.33% | 0.81% | 53.9 | Rs 26.0L | 9.4% | Rs 26.5L | Rs 52.5L |
+| | 2026 | 46.3% | 2.92% | −1.08% | 49.5 | Rs 4.1L | 1.9% | Rs 7.2L* | Rs 11.4L* |
+| Hard stop −5% | 2022-07 → | 59.1% | 4.52% | −0.56% | 39.4 | Rs 23.2L | 12.5% | Rs 44.2L | Rs 67.3L |
+| | 2026 | 64.8% | 2.35% | −1.78% | 33.7 | Rs 3.4L | 6.0% | Rs 4.8L | Rs 8.1L |
+| Hard stop −20% | 2022-07 → | 19.0% | 8.03% | 2.20% | 62.7 | Rs 22.2L | 12.3% | Rs 44.2L | Rs 66.3L |
+| | 2026 | 23.6% | 3.92% | −0.51% | 57.2 | Rs 2.5L | 3.7% | Rs 3.1L | Rs 5.7L |
+
+\* Mostly unrealized gains on positions still open; realized 2026 P&L under
+the 20% trail is the lowest of all (Rs 2.6L against Rs 5.7L live).
+
+**Realized system P&L by entry year** (Rs L):
+
+| Change | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Live | 1.5 | 33.5 | 14.5 | 6.9 | 5.7 |
+| Trail 5% | 1.5 | 30.9 | 17.6 | 5.0 | 7.4 |
+| Trail 20% | 1.2 | 26.6 | 10.6 | 3.5 | 2.6 |
+| Stop −5% | 2.3 | 34.3 | 16.9 | 7.6 | 4.9 |
+| Stop −20% | 0.9 | 32.1 | 14.2 | 14.0 | 4.4 |
+
+## Stage 11: hard stop −10% vs −20% / −25% (`run_stage11.py`, live engine)
+
+The backstop moves 10 points below the stop (−30% / −35%).
+
+**Same trades replayed.** 688 live trades ended at the −10% stop or backstop
+(avg −12.25%, −Rs 16.9L).
+
+| Stop | Became profitable | Lost more than before | Avg result | Net on these trades | Avg days held |
+|---|---|---|---|---|---|
+| −20% | 169 (24.6%), avg +17.1% | 347 (avg −20.0%) | −7.7% | +Rs 6.3L | 16 → 38 |
+| −25% | 182 (26.5%), avg +16.8% | 307 (avg −20.8%) | −6.9% | +Rs 7.4L | 16 → 42 |
+
+**Whole system** (budget, add-ons; P&L including open positions):
+
+| Stop | Window | Trades | Win % | Stopped | Main avg | Main core | Avg loss | Main P&L | Add-on P&L | System P&L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| −10% (live) | 2022-07 → | 1,682 | 54.0 | 40.9% | 6.89% | 1.14% | −11.4% | Rs 23.9L | Rs 39.7L | **Rs 63.6L** |
+| −20% | 2022-07 → | 1,297 | 62.9 | 15.2% | 8.89% | 2.71% | −13.9% | Rs 23.2L | Rs 38.6L | Rs 61.7L |
+| −25% | 2022-07 → | 1,248 | 63.0 | 7.9% | 8.38% | 2.68% | −13.5% | Rs 20.9L | Rs 42.4L | Rs 63.3L |
+| −10% (live) | 2026 | 356 | 49.7 | 45.5% | 4.44% | −0.32% | −11.1% | Rs 3.8L | Rs 3.6L | **Rs 7.4L** |
+| −20% | 2026 | 249 | 57.8 | 17.3% | 7.46% | 0.81% | −13.6% | Rs 3.9L | Rs 1.1L | Rs 5.0L |
+| −25% | 2026 | 250 | 58.4 | 9.6% | 6.96% | 0.04% | −14.7% | Rs 3.5L | Rs 1.7L | Rs 5.2L |
+
+**Findings:**
+- A wider stop rescues about a quarter of stopped trades, and on those trades
+  alone it's +Rs 6–7L.
+- But losers are held 2.5× longer and block budget slots, so about 25% fewer
+  trades are taken. System P&L is flat to slightly lower.
+- Per-trade quality improves clearly: win rate 54% → 63%, core 1.1% → 2.7%.
+
+## Stage 12: confirmation entries, and why stop-outs can't be screened out (`run_stage12.py`)
+
+Same live exit; the entry moves to the day a condition is met (else skipped).
+Results inside the budget, with add-ons:
+
+| Entry | Trades | Stopped | Losing % | Avg | Core | System P&L |
+|---|---|---|---|---|---|---|
+| Fire-day close (live) | 1,681 | **41.1%** | 45.8 | 6.84% | 1.12% | **Rs 61.0L** |
+| Next day closes up | 1,662 | 43.5% | 48.9 | 6.21% | 0.60% | Rs 60.5L |
+| Next day closes above fire-day high | 1,378 | 43.9% | 48.3 | 6.23% | 1.02% | Rs 49.2L |
+| Close above fire-day high within 3 days | 1,544 | 45.2% | 49.6 | 6.21% | 0.66% | Rs 58.9L |
+| Close 3% below fire close within 3 days | 1,415 | 41.6% | 45.8 | 6.82% | 0.93% | Rs 55.7L |
+
+Confirmation makes stop-outs slightly MORE common: buying higher puts the
+−10% stop closer to the next normal pullback.
+
+**Why:** with the same stocks and the same exit, random entry days (every 5th
+bar, 20,918 entries) are stopped out **42.6%** of the time, exactly the rate
+for the signal entries (42.6%). It's about 40–47% in every volatility band.
+
+| | Stopped | Avg net |
+|---|---|---|
+| Signal entries | 42.6% | **+7.25%** |
+| Random entries | 42.6% | +5.32% |
+
+The stop-out rate is a property of these stocks' volatility (median ATR about
+5.6% a day for signal entries) against a −10% stop, not of the signals. The
+signals' edge is in how far the winners run, not in avoiding stop-outs.
+
+**The only levers that change the stop-out rate:**
+- stop distance (−20% → 15% stopped, Stage 11);
+- converting stop-outs into earlier, smaller cuts (day-7 cut, Stage 6);
+- trading less volatile stocks.
+
+## Stage 13: day-2/3 review: sell at that close if it isn't worth keeping (`run_stage13.py`)
+
+**Per trade (no budget):** for trades still open at day 2 or 3, holding beats
+selling on average in every quintile of every fact (gain so far, best/worst
+since entry, vs market, candle, volume, vs MA20, ATR), by +4 to +10 points.
+Walk-forward per-trade review rules lose (2023–26: 7.0% against 7.6% at
+day 2). But the facts strongly predict stop-outs: the bottom quintile of
+"gain so far" at day 3 is later stopped 67% of the time, the top quintile 13%.
+
+**Whole system (budget always full, plus add-ons):** selling weak trades early
+frees slots for new fires, so the system gains even though each sold trade,
+held, would have done slightly better.
+
+| Review rule | Trades | Sold at review (avg) | Stopped | Losing % | Main avg | Main core | System P&L |
+|---|---|---|---|---|---|---|---|
+| Live (no review) | 1,681 | — | **41.1%** | 45.8 | 6.84% | 1.12% | **Rs 61.0L** |
+| **Day 2: sell if down ≥5%** | 1,776 | 145 (−7.8%) | **34.8%** | 47.5 | 6.45% | 0.79% | **Rs 67.8L** |
+| Day 3: sell if down ≥5% | 1,807 | 168 (−7.1%) | 34.1% | 47.5 | 6.42% | 0.99% | Rs 64.9L |
+| Day 3: sell if down ≥3% | 1,972 | 369 (−5.6%) | 29.1% | 52.0 | 5.56% | 0.22% | Rs 61.4L |
+| **Day 3: sell if it dipped ≥5% at any point** | 2,203 | 586 (−2.8%) | **27.4%** | 51.6 | 5.60% | 0.07% | **Rs 67.6L** |
+| Day 2: sell if fire-day drop ≥4.9% | 1,735 | 73 (−7.4%) | 37.8% | 46.9 | 6.55% | 0.92% | Rs 63.0L |
+
+**System P&L by year** (Rs L):
+
+| Rule | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| Live | 1.8 | 34.0 | 14.2 | 7.0 | 4.0 |
+| Day 2, down ≥5% | 1.8 | 35.3 | 18.4 | 7.8 | 4.5 |
+| Day 3, dipped ≥5% | 2.5 | 34.3 | 17.2 | 8.8 | 4.9 |
+
+Both are at least as good as live in every year.
+
+**Caveats:**
+- The gain depends on the budget being full; it comes from recycling capital.
+- Per-trade quality (core) falls and there are more small losses.
+- Day-3 "dipped ≥5%" thresholds come from full-sample quantiles; the day-2 −5%
+  rule is a plain round number.
+
+## Stages 14–23: summary
+
+Short write-ups; each stage's full tables are in `results_stageNN.txt`
+(script `run_stageNN.py`). Baseline everywhere is the live system: ratchet
+exit, Rs 20k a trade, Rs 10L book, add-ons from +20% with a Rs 15L pot,
+Jul 2022 → now: **avg +7.50%/trade, core +1.53%, system Rs 63.7L** (2026 alone
+Rs 8.9L).
+
+| Stage | Test | Result |
+|---|---|---|
+| 14 | Stop at the second-to-last add-on's buy price (A: whole position, B: add-ons only) | Every variant loses: system Rs 24–46L. It cuts the multibaggers that make the add-on book |
+| 15 | Ladder stops between −10% and the +15% lock | Avg and core fall in every variant (avg 4.9–6.9%). The one system gain (+3 → −5, +7 → 0, +10 → +4 on the high: Rs 70.3L) has core +0.12% |
+| 16 | Separate rules for trades that drop in days 1–3 | Droppers are worse (53–75% stopped), but every rule lowers avg and core. System gains come only from add-ons |
+| 17 | Facts at the buy that predict stop-outs; walk-forward entry filters | Spreads exist (market breadth, fires that day, market return), but walk-forward filters don't hold up year to year |
+| 18 | Stake by market regime (HIGH = washed out, LOW = lone signal) | HIGH 1.5x / LOW 0.5x: Rs 72.6L vs 61.4L (2023 →), gains every year except 2026 main book. Per-trade avg falls |
+| 19 | Rs 10k trades, and/or add-ons from +10% | Rs 10k is worse on every measure. Add-ons from +10%: Rs 67.5L vs 63.7L, add-on core falls 3.85% → 2.95% |
+| 20 | Tight stop −3/−5/−7% | −3%: stopped 73%, avg falls. Not adopted (the −10% stop stays) |
+| 21 | Hold back budget for washed-out days | Reserving part of the Rs 10L doesn't help. An extra Rs 5L pot only for washed-out days: Rs 71.8L vs 61.4L on more capital |
+| 22 | Buy at the NEXT day's open (signal at the close) | Avg 7.50% → 6.42%, core 1.53% → 0.72%. The open is on average 0.46% above the fire close. **Stay with the close** |
+| 23 | Signals decided AT the open (9:15 view: the day's open stands in for its close, high and low), bought at that open | Avg 7.08%, core 1.08%. 2026 avg 1.6% vs 4.8%, system Rs 2.3L vs 8.9L. **Stay with the close** |
+
+**Stage 22/23 detail.** Only Combined MOM's gap filter uses the open; every
+other REV/MOM input is a close, so no live signal is known at 9:15. Stage 23
+re-evaluates the live rules on a 9:15 snapshot of each day (`morning_fires.py`,
+validated: with the real bar it reproduces the dry run's fires exactly). Only
+about half the REV fires are the same day both ways; MOM fires half as often.
+Stage 23's higher total (Rs 71.1L) is entirely the add-on book (Rs 48.6L vs
+38.6L), and that is luck of entry date on three multibaggers: outside the top
+10 parent trades the add-on books are equal (Rs 9.3L vs 9.1L). CUPID 2023 was
+bought at Rs 2.64 (open book) vs Rs 4.24 (close book), so many more +5% add-on
+levels were crossed. Decision (13 Dec 2026): keep signal and buy at the close
+(the 15:15 scan).
+
+**Lesson for future tests:** the add-on book is concentrated (top 5 parent
+trades = 60–70% of add-on P&L), so a system gain that comes from add-ons
+needs a per-parent check before it is believed.

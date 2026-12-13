@@ -44,6 +44,7 @@ class Exit:
                                          #   holds, don't sell: switch to a trail of trail % below the highest
                                          #   close, no time limit. condition: "always", "ma20" (close > 20-day avg),
                                          #   "up10" (close > close 10 days earlier), "near_peak" (within 5% of peak)
+    review: tuple = None                 # (day, fn(s, e, j) -> True to sell at that day's close)
     lock_intraday: bool = False          # breakeven/floor as a resting broker stop order (intraday), not on close
     tighten: tuple = None                # (peak gain %, trail spec): once the peak reaches that gain, switch trail
 
@@ -151,6 +152,10 @@ def sim(s, e, P):
                 return j, c[j], "cut"
         if pending is not None:
             continue
+        if P.review and k == P.review[0] and P.review[1](s, e, j):
+            if locked:
+                pending = "review"; continue
+            return j, c[j], "review"
         if P.flat and k == P.flat[0] and hi_max < entry * (1 + P.flat[1] / 100):
             if locked:
                 pending = "flat"; continue

@@ -1,0 +1,116 @@
+Stage 16: separate rules for trades that drop right after the buy.
+A trade is a DROPPER if its close goes below a threshold within the first few
+days (trigger definitions below; entry is the fire-day close = day 0). From the
+day it is flagged, a DROPPER rule applies on top of the live exit. Trades that
+are never flagged keep the live exit unchanged (-10% close stop until +15%,
+then +9% lock and the ATR trail, etc.). All dropper exits are decided on the
+close and sold at that close (lower-circuit-locked days wait for the next open).
+Live engine: Rs 10L main book, Rs 15L add-on pot, charges, realistic fills.
+Run: python run_stage16.py -> results_stage16.txt
+PART A: how early droppers end under the LIVE exit (live book, Jul 2022 -> now)
+                                        n  share  stopped  reached15    avg  median  core  pnl_L
+trigger                 group                                                                   
+day-1 close < entry     dropper       708  43.52    53.11      37.29   2.43  -10.40 -2.23   3.44
+                        not flagged   919  56.48    30.03      59.63  11.41    6.20  4.50  20.97
+close < entry, days 1-3 dropper       995  61.16    52.06      37.79   2.71  -10.37 -2.17   5.39
+                        not flagged   632  38.84    21.20      68.99  15.04    7.09  7.52  19.01
+close <= -3%, days 1-3  dropper       511  31.41    62.82      27.98  -1.01  -10.70 -5.57  -1.04
+                        not flagged  1116  68.59    29.66      59.95  11.40    6.28  4.98  25.44
+close <= -5%, days 1-3  dropper       266  16.35    74.81      20.68  -4.78  -10.96 -8.54  -2.54
+                        not flagged  1361  83.65    33.28      55.62   9.90    5.69  3.68  26.95
+stopped = ended at -10% stop/backstop; reached15 = ended via the +15% lock/trail (became a winner)
+
+PART B: dropper rule applied (live exit for everything else). flagged = % of trades flagged as droppers; drop_avg / rest_avg = avg net % of droppers / other trades; loss_rs_L = sum of losing trades; P&L Rs lakh incl. open
+                                                                     n  flagged  drop_avg  rest_avg  stop10  loss_rs_L    win   avg  core   hold  main_L  add_L  system_L
+window     rule                                                                                                                                                          
+2022-07 -> LIVE                                                   1627     0.00       NaN      7.50   40.07     -16.65  55.07  7.50  1.53  30.87   25.17  38.55     63.72
+           day-1 close < entry | stop -5%                         1990    43.87     -0.35     10.74   19.50     -18.53  46.53  5.87  0.22  24.82   24.17  45.88     70.06
+           day-1 close < entry | stop -7%                         1834    43.89      1.58      9.42   22.96     -17.88  50.87  5.98  0.56  27.15   22.80  41.68     64.48
+           day-1 close < entry | day 5: sell if below entry       1899    44.76     -0.58     11.86   26.33     -16.52  47.71  6.29  0.81  25.48   24.58  36.04     60.63
+           day-1 close < entry | day 10: sell if below entry      1808    44.41      1.48     10.74   30.92     -16.73  49.94  6.62  1.00  27.34   24.74  37.10     61.84
+           day-1 close < entry | sell when back to entry          2280    44.74     -1.90     10.91   28.55     -16.50  64.82  5.18  0.26  20.21   24.13  38.61     62.75
+           day-1 close < entry | sell when back to +3%            2104    42.92     -1.45     11.39   32.79     -17.45  63.93  5.88  0.74  22.63   25.14  39.41     64.55
+           day-1 close < entry | time limit 20 days               1811    43.73      1.01     11.00   33.30     -16.27  55.88  6.63  1.22  27.08   24.77  39.80     64.57
+           close < entry, days 1-3 | stop -5%                     2117    60.13     -0.15     14.24   11.81     -18.72  44.31  5.59  0.07  23.26   24.47  41.39     65.86
+           close < entry, days 1-3 | stop -7%                     1885    59.84      1.61     13.67   16.34     -17.83  50.24  6.46  0.63  26.45   25.26  42.16     67.42
+           close < entry, days 1-3 | day 5: sell if below entry   2052    61.84      0.18     15.07   21.64     -16.73  44.10  5.86  0.34  23.24   24.81  42.36     67.17
+           close < entry, days 1-3 | day 10: sell if below entry  1909    61.29      1.49     13.78   27.24     -16.99  47.25  6.25  0.61  25.52   24.60  43.18     67.77
+           close < entry, days 1-3 | sell when back to entry      2556    61.66     -1.83     14.13   24.88     -16.12  67.45  4.29 -0.09  16.43   22.32  40.43     62.76
+           close < entry, days 1-3 | sell when back to +3%        2330    60.52     -1.45     14.56   31.07     -18.30  66.65  4.87  0.26  19.11   22.92  41.15     64.07
+           close < entry, days 1-3 | time limit 20 days           1901    59.60      1.13     13.08   31.04     -16.64  54.92  5.96  0.76  25.35   23.35  40.75     64.10
+           close <= -3%, days 1-3 | stop -5%                      1904    31.36     -3.65     10.93   22.48     -17.83  48.69  6.35  0.60  26.19   24.96  40.16     65.13
+           close <= -3%, days 1-3 | stop -7%                      1805    32.47     -2.30     11.13   24.93     -17.71  51.25  6.77  0.82  27.66   25.22  40.65     65.87
+           close <= -3%, days 1-3 | day 5: sell if below entry    1869    33.23     -3.10     11.45   28.36     -16.98  49.06  6.61  0.84  26.35   25.33  38.76     64.09
+           close <= -3%, days 1-3 | day 10: sell if below entry   1757    32.44     -2.00     10.87   33.58     -17.02  50.65  6.69  0.95  28.32   24.28  37.28     61.56
+           close <= -3%, days 1-3 | sell when back to entry       1987    33.52     -3.72     10.46   33.12     -16.79  61.25  5.71  0.63  24.47   23.20  38.36     61.56
+           close <= -3%, days 1-3 | sell when back to +3%         1905    32.91     -3.47     10.65   35.22     -17.14  60.58  6.00  0.79  25.66   23.38  36.99     60.37
+           close <= -3%, days 1-3 | time limit 20 days            1749    32.02     -2.43     11.34   35.39     -16.66  54.89  6.93  1.19  28.44   25.01  36.45     61.46
+           close <= -5%, days 1-3 | stop -5%                      1800    17.17     -7.74      9.25   29.28     -17.69  50.44  6.33  0.84  27.87   23.42  39.85     63.27
+           close <= -5%, days 1-3 | stop -7%                      1711    16.72     -6.24      9.83   31.27     -17.04  52.83  7.14  1.15  29.24   25.08  37.50     62.58
+           close <= -5%, days 1-3 | day 5: sell if below entry    1751    16.79     -6.62      9.68   34.32     -17.04  52.71  6.94  1.00  28.43   24.89  39.85     64.75
+           close <= -5%, days 1-3 | day 10: sell if below entry   1683    17.88     -5.39      9.06   36.54     -16.77  53.24  6.47  1.04  29.66   22.47  37.34     59.82
+           close <= -5%, days 1-3 | sell when back to entry       1764    17.23     -5.89      9.23   36.96     -16.77  57.71  6.62  1.11  28.19   24.06  40.85     64.91
+           close <= -5%, days 1-3 | sell when back to +3%         1728    16.78     -5.86      9.86   37.73     -16.91  57.06  7.22  1.39  28.84   25.67  37.03     62.71
+           close <= -5%, days 1-3 | time limit 20 days            1676    16.95     -6.11      9.81   37.47     -16.45  55.25  7.11  1.27  29.84   24.54  35.61     60.16
+2026       LIVE                                                    342     0.00       NaN      4.77   47.66      -3.98  48.25  4.77 -0.35  29.92    3.99   4.92      8.91
+           day-1 close < entry | stop -5%                          441    46.49     -0.71      9.25   24.94      -4.56  39.91  4.62 -1.36  23.17    4.94   3.78      8.72
+           day-1 close < entry | stop -7%                          389    45.50      0.22      9.38   27.51      -4.32  43.19  5.21 -1.13  26.53    4.96   3.61      8.57
+           day-1 close < entry | day 5: sell if below entry        423    49.17     -1.07      9.80   30.02      -4.12  38.30  4.46 -1.32  23.92    4.53   2.92      7.45
+           day-1 close < entry | day 10: sell if below entry       401    44.89     -1.41     11.99   36.41      -4.13  43.39  5.98 -0.60  25.65    5.76   4.90     10.66
+           day-1 close < entry | sell when back to entry           526    48.48     -2.24     10.22   34.03      -4.33  59.13  4.18 -1.23  18.92    4.81   8.20     13.00
+           day-1 close < entry | sell when back to +3%             462    44.37     -1.96     11.35   40.04      -4.48  57.79  5.44 -0.84  21.63    5.44   8.57     14.01
+           day-1 close < entry | time limit 20 days                403    46.40     -0.56      8.59   39.95      -4.17  49.88  4.34 -0.44  25.53    4.12   4.03      8.15
+           close < entry, days 1-3 | stop -5%                      472    64.83     -1.26     14.67   12.92      -4.49  38.14  4.34 -1.39  21.57    5.00   2.84      7.84
+           close < entry, days 1-3 | stop -7%                      400    66.75      0.16     16.35   19.00      -4.34  42.25  5.54 -0.98  25.64    5.43   4.95     10.38
+           close < entry, days 1-3 | day 5: sell if below entry    475    69.26     -0.59     16.70   20.84      -4.04  36.00  4.73 -1.02  21.35    5.27   3.34      8.61
+           close < entry, days 1-3 | day 10: sell if below entry   441    63.72     -1.30     16.63   30.61      -4.22  40.14  5.21 -0.95  23.40    5.36   4.77     10.13
+           close < entry, days 1-3 | sell when back to entry       612    68.30     -1.87     16.14   28.27      -4.20  64.05  3.84 -1.10  14.99    5.07  10.03     15.10
+           close < entry, days 1-3 | sell when back to +3%         527    66.03     -1.61     17.02   36.43      -4.65  61.86  4.72 -0.76  18.46    5.18  10.09     15.27
+           close < entry, days 1-3 | time limit 20 days            415    62.89     -0.80     13.02   37.11      -4.15  48.67  4.33 -0.50  24.54    4.31   5.66      9.97
+           close <= -3%, days 1-3 | stop -5%                       414    34.30     -5.02     10.44   27.29      -4.34  41.06  5.13 -1.12  24.71    5.02   3.17      8.19
+           close <= -3%, days 1-3 | stop -7%                       376    31.65     -3.67     10.96   32.18      -4.13  45.21  6.33 -0.41  27.20    5.64   4.13      9.76
+           close <= -3%, days 1-3 | day 5: sell if below entry     402    35.07     -2.39     10.37   31.59      -4.02  41.54  5.90 -0.57  25.34    5.43   3.28      8.71
+           close <= -3%, days 1-3 | day 10: sell if below entry    380    32.11     -5.18     11.88   40.53      -4.15  44.74  6.40 -0.43  27.19    5.67   5.02     10.69
+           close <= -3%, days 1-3 | sell when back to entry        420    34.76     -4.22      7.98   40.24      -4.13  54.52  3.74 -0.78  24.47    3.70   3.99      7.69
+           close <= -3%, days 1-3 | sell when back to +3%          403    33.00     -4.51     11.25   43.42      -4.28  53.35  6.05 -0.50  25.58    5.41   4.38      9.78
+           close <= -3%, days 1-3 | time limit 20 days             366    30.87     -3.54     11.65   42.35      -3.96  49.45  6.96  0.14  28.14    5.78   3.01      8.78
+           close <= -5%, days 1-3 | stop -5%                       383    16.19     -7.10      8.24   36.55      -4.17  44.39  5.75 -0.68  26.62    5.03   2.61      7.64
+           close <= -5%, days 1-3 | stop -7%                       353    15.30     -8.12      8.80   41.36      -4.12  45.04  6.21 -0.75  28.72    5.09   2.80      7.89
+           close <= -5%, days 1-3 | day 5: sell if below entry     365    14.52     -7.16      8.60   40.82      -4.04  45.21  6.32 -0.45  27.85    5.18   4.38      9.56
+           close <= -5%, days 1-3 | day 10: sell if below entry    351    14.53     -8.02      9.62   44.44      -3.94  47.58  7.06  0.01  28.94    5.78   3.31      9.09
+           close <= -5%, days 1-3 | sell when back to entry        364    15.38     -6.99      8.84   45.60      -4.07  49.45  6.41 -0.23  28.05    5.36   3.03      8.39
+           close <= -5%, days 1-3 | sell when back to +3%          351    15.38     -7.83      7.04   47.58      -4.05  48.15  4.75 -0.27  29.07    4.08   4.51      8.59
+           close <= -5%, days 1-3 | time limit 20 days             348    15.23     -8.36      6.80   46.55      -3.95  48.56  4.49 -0.30  29.28    3.91   3.88      7.79
+
+Realized system P&L by entry year (Rs L), Jul 2022 window:
+                                                       sys2022  sys2023  sys2024  sys2025  sys2026
+rule                                                                                              
+LIVE                                                      0.58    31.45    14.08     8.40     7.66
+day-1 close < entry | stop -5%                            0.49    30.34    17.09     8.23    12.66
+day-1 close < entry | stop -7%                            0.81    29.83    16.15     7.86     8.17
+day-1 close < entry | day 5: sell if below entry          0.47    30.18    14.50     7.82     6.52
+day-1 close < entry | day 10: sell if below entry         1.15    29.07    15.27     6.95     7.84
+day-1 close < entry | sell when back to entry             0.81    30.79    14.21     3.38    12.98
+day-1 close < entry | sell when back to +3%               0.86    31.64    13.81     4.07    13.71
+day-1 close < entry | time limit 20 days                  0.33    28.69    19.08     6.77     8.15
+close < entry, days 1-3 | stop -5%                        0.70    28.37    20.67     8.08     6.82
+close < entry, days 1-3 | stop -7%                        0.80    28.40    20.67     8.37     7.51
+close < entry, days 1-3 | day 5: sell if below entry      0.16    35.02    16.35     7.72     6.75
+close < entry, days 1-3 | day 10: sell if below entry     1.22    26.86    16.75     8.50    12.95
+close < entry, days 1-3 | sell when back to entry         0.78    28.90    16.34     3.10    13.11
+close < entry, days 1-3 | sell when back to +3%           0.55    28.36    16.28     4.15    14.46
+close < entry, days 1-3 | time limit 20 days             -0.05    29.77    16.53     8.27     8.12
+close <= -3%, days 1-3 | stop -5%                         0.39    28.88    19.01     7.69     7.41
+close <= -3%, days 1-3 | stop -7%                         0.71    30.39    17.25     7.25     8.76
+close <= -3%, days 1-3 | day 5: sell if below entry       0.92    30.01    17.21     6.82     8.20
+close <= -3%, days 1-3 | day 10: sell if below entry      1.10    26.56    16.42     8.16     7.78
+close <= -3%, days 1-3 | sell when back to entry          0.87    28.54    17.51     6.32     7.74
+close <= -3%, days 1-3 | sell when back to +3%            0.87    30.41    17.91     4.01     6.30
+close <= -3%, days 1-3 | time limit 20 days               0.23    28.87    15.76     8.55     6.49
+close <= -5%, days 1-3 | stop -5%                         0.66    28.50    17.11     8.37     7.56
+close <= -5%, days 1-3 | stop -7%                         0.62    30.22    15.38     6.56     8.35
+close <= -5%, days 1-3 | day 5: sell if below entry       0.85    29.74    17.08     8.10     7.94
+close <= -5%, days 1-3 | day 10: sell if below entry      1.07    28.41    15.61     7.91     5.73
+close <= -5%, days 1-3 | sell when back to entry          0.77    30.05    17.26     7.98     7.70
+close <= -5%, days 1-3 | sell when back to +3%            0.69    30.33    16.04     5.81     8.66
+close <= -5%, days 1-3 | time limit 20 days               0.63    27.18    14.46     9.07     7.32

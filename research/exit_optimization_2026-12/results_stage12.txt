@@ -1,0 +1,17 @@
+Live exit, Rs 10L main budget + Rs 15L add-on pot, Jul 2022 -> Dec 2026 (closed trades). Rs L = lakh
+                   fires     n  n_stopped  stopped   lose   avg  core  main_L  stop_loss_L  add_avg  add_L  system_L
+rule                                                                                                                
+same day           19065  1681        691    41.11  45.81  6.84  1.12   23.00       -16.90    10.28  38.01     61.01
+next-day up         9848  1662        723    43.50  48.92  6.21  0.60   20.63       -17.39    11.38  39.83     60.46
+next-day breakout   4155  1378        605    43.90  48.33  6.23  1.02   17.16       -14.74     9.53  32.01     49.17
+breakout <= 3d      5765  1544        698    45.21  49.61  6.21  0.66   19.19       -16.99    11.42  39.73     58.92
+dip <= 3d           4873  1415        589    41.63  45.80  6.82  0.93   19.29       -14.46    10.94  36.44     55.73
+
+Stop-out % by entry year / system P&L by year (Rs L)
+                   stop2022  stop2023  stop2024  stop2025  stop2026  sys2022  sys2023  sys2024  sys2025  sys2026
+rule                                                                                                            
+same day              39.25     27.60     38.96     49.11     46.41     1.76    33.99    14.21     7.01     4.04
+next-day up           39.64     27.14     42.75     50.21     50.43     2.38    36.26    17.85     4.25    -0.29
+next-day breakout     47.15     29.31     36.87     53.01     51.17     0.53    27.73    12.81     5.27     2.83
+breakout <= 3d        42.76     32.34     40.26     51.95     53.82     2.74    34.52    13.45     5.99     2.23
+dip <= 3d             34.68     26.91     40.77     48.54     47.84    -0.61    28.06     4.63    13.74     9.91

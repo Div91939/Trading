@@ -1,0 +1,86 @@
+
+================ REVIEW AT DAY 2: 18147 trades still open (every fire, no budget) ================
+hold avg 7.31% | sell-now avg 0.59% | later stopped 41.9%
+hold minus sell-now (% points) by quintile Q1..Q5 (negative = selling would have been better):
+             Q1    Q2    Q3    Q4     Q5
+gain       4.45  6.35  5.46  7.76   9.57
+best       4.49  5.97  6.16  8.16   8.82
+worst      5.06  7.62  6.11  6.56   8.24
+vs_mkt     4.97  5.71  6.06  7.79   9.07
+close_loc  5.26  5.29  6.95  7.67   8.43
+day_ret    4.92  5.53  6.53  7.51   9.10
+vol_x      4.81  6.69  5.61  8.26   8.22
+vs_ma20    4.49  5.66  6.22  7.05  10.18
+atr        5.86  7.74  7.94  6.79   5.27
+later stopped-out % by quintile:
+             Q1    Q2    Q3    Q4    Q5
+gain       65.0  50.0  43.0  33.0  17.0
+best       60.0  49.0  44.0  36.0  21.0
+worst      61.0  46.0  41.0  35.0  27.0
+vs_mkt     59.0  48.0  43.0  36.0  23.0
+close_loc  54.0  49.0  42.0  37.0  28.0
+day_ret    59.0  48.0  42.0  37.0  24.0
+vol_x      47.0  45.0  43.0  40.0  35.0
+vs_ma20    55.0  46.0  41.0  39.0  29.0
+atr        40.0  40.0  43.0  43.0  43.0
+
+Walk-forward: each test year the rule with the best training gain (sold trades: sell - hold) is applied blind
+  2023: 'atr <= 4.46' -> sold 18% of open trades; avg 15.16% vs hold-all 18.80%; later stop-outs 26.1% vs 30.2%
+  2024: 'day_ret <= -4.87' -> sold 5% of open trades; avg 7.07% vs hold-all 7.21%; later stop-outs 36.3% vs 39.3%
+  2025: 'no review' -> sold 0% of open trades; avg 2.00% vs hold-all 2.00%; later stop-outs 49.1% vs 49.1%
+  2026: 'no review' -> sold 0% of open trades; avg 7.82% vs hold-all 7.82%; later stop-outs 45.4% vs 45.4%
+  pooled 2023-26: review 7.01% vs hold-all 7.64% per open trade
+
+================ REVIEW AT DAY 3: 17712 trades still open (every fire, no budget) ================
+hold avg 7.75% | sell-now avg 1.16% | later stopped 40.8%
+hold minus sell-now (% points) by quintile Q1..Q5 (negative = selling would have been better):
+             Q1    Q2    Q3    Q4     Q5
+gain       4.14  5.54  6.93  7.31   9.02
+best       4.41  5.42  6.85  7.03   9.23
+worst      4.79  7.00  6.21  6.55   8.39
+vs_mkt     4.15  5.82  6.51  7.78   8.67
+close_loc  5.75  5.65  6.33  7.12   8.09
+day_ret    5.18  6.16  6.08  6.38   9.14
+vol_x      4.17  6.32  6.29  8.04   8.11
+vs_ma20    4.38  5.61  5.65  6.91  10.39
+atr        5.65  7.61  7.85  6.71   5.11
+later stopped-out % by quintile:
+             Q1    Q2    Q3    Q4    Q5
+gain       67.0  51.0  43.0  30.0  13.0
+best       60.0  51.0  43.0  34.0  17.0
+worst      62.0  46.0  40.0  33.0  24.0
+vs_mkt     61.0  48.0  43.0  34.0  19.0
+close_loc  51.0  46.0  41.0  37.0  27.0
+day_ret    55.0  46.0  42.0  37.0  23.0
+vol_x      48.0  44.0  41.0  39.0  32.0
+vs_ma20    57.0  46.0  41.0  36.0  24.0
+atr        40.0  40.0  42.0  41.0  42.0
+
+Walk-forward: each test year the rule with the best training gain (sold trades: sell - hold) is applied blind
+  2023: 'worst <= -5.01' -> sold 24% of open trades; avg 16.33% vs hold-all 19.23%; later stop-outs 17.8% vs 29.4%
+  2024: 'no review' -> sold 0% of open trades; avg 7.60% vs hold-all 7.60%; later stop-outs 38.2% vs 38.2%
+  2025: 'no review' -> sold 0% of open trades; avg 2.45% vs hold-all 2.45%; later stop-outs 47.5% vs 47.5%
+  2026: 'no review' -> sold 0% of open trades; avg 8.21% vs hold-all 8.21%; later stop-outs 44.5% vs 44.5%
+  pooled 2023-26: review 7.61% vs hold-all 8.08% per open trade
+
+================ PART B: whole system (main Rs 10L + add-ons Rs 15L pot), Jul 2022 -> Dec 2026 ================
+                                           n  stopped  reviewed_out  review_avg   lose   avg  core  main_L  add_L  system_L
+rule                                                                                                                       
+LIVE (no review)                        1681    41.11             0         NaN  45.81  6.84  1.12   23.00  38.01     61.01
+day 2: sell if atr <= 4.46              2516    26.51           944        0.45  45.87  4.65 -0.07   23.42  43.00     66.43
+day 2: sell if day_ret <= -4.87         1735    37.75            73       -7.35  46.86  6.55  0.92   22.74  40.28     63.02
+day 3: sell if worst <= -5.01           2203    27.37           586       -2.84  51.61  5.60  0.07   24.66  42.94     67.60
+day 2: sell if gain <= -5 (price only)  1776    34.80           145       -7.81  47.52  6.45  0.79   22.90  44.94     67.84
+day 3: sell if gain <= -5 (price only)  1807    34.09           168       -7.05  47.54  6.42  0.99   23.19  41.67     64.86
+day 3: sell if gain <= -3 (price only)  1972    29.06           369       -5.59  51.98  5.56  0.22   21.93  39.44     61.37
+
+By entry year: stop-out % / system P&L (Rs L)
+                                        stop2022  stop2023  stop2024  stop2025  stop2026  sys2022  sys2023  sys2024  sys2025  sys2026
+rule                                                                                                                                 
+LIVE (no review)                           39.25     27.60     38.96     49.11     46.41     1.76    33.99    14.21     7.01     4.04
+day 2: sell if atr <= 4.46                 24.03     18.14     30.70     30.62     25.93     2.01    35.40    16.34     7.83     4.85
+day 2: sell if day_ret <= -4.87            36.98     26.84     34.66     44.68     42.64     1.80    35.11    13.32     8.84     3.95
+day 3: sell if worst <= -5.01              24.78     18.16     26.08     34.05     29.21     2.51    34.25    17.18     8.80     4.85
+day 2: sell if gain <= -5 (price only)     33.50     22.88     34.10     40.58     39.41     1.83    35.31    18.43     7.75     4.53
+day 3: sell if gain <= -5 (price only)     33.17     22.60     31.79     41.40     37.64     1.77    33.79    19.22     5.65     4.44
+day 3: sell if gain <= -3 (price only)     25.12     19.64     25.79     36.72     32.61     2.00    34.66    13.12     5.77     5.82

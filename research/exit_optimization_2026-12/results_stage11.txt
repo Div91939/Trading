@@ -1,0 +1,34 @@
+Live book Jul 2022 -> now: 1682 closed trades, 688 ended at the -10% stop or -20% backstop (avg -12.25%, total Rs -16.86L)
+
+=== Same 688 trades with a -20% stop ===
+  became PROFITABLE: 169 (24.6%), avg +17.07%
+  still a loss but smaller than before: 163
+  lost MORE than before: 347 (avg -20.03% vs -12.24% before)
+  how they end now: {'time_exit': 308, 'hard_stop_10pct': 249, 'profit_lock': 64, 'long_trail': 37, 'still open': 13, 'trail_stop': 12, 'backstop_20pct': 5}
+  avg result -12.25% -> -7.71%; net on these trades Rs +6.25L; avg days held 16.3 -> 38.0
+  by entry year (became profitable / n, net Rs L): {2022: (9, 73, np.float64(0.34)), 2023: (31, 83, np.float64(2.13)), 2024: (40, 157, np.float64(1.26)), 2025: (42, 217, np.float64(0.75)), 2026: (47, 158, np.float64(1.77))}
+
+=== Same 688 trades with a -25% stop ===
+  became PROFITABLE: 182 (26.5%), avg +16.75%
+  still a loss but smaller than before: 191
+  lost MORE than before: 307 (avg -20.83% vs -12.19% before)
+  how they end now: {'time_exit': 417, 'hard_stop_10pct': 130, 'profit_lock': 71, 'long_trail': 39, 'still open': 16, 'trail_stop': 13, 'backstop_20pct': 2}
+  avg result -12.25% -> -6.91%; net on these trades Rs +7.35L; avg days held 16.3 -> 42.2
+  by entry year (became profitable / n, net Rs L): {2022: (9, 73, np.float64(0.4)), 2023: (34, 83, np.float64(2.44)), 2024: (41, 157, np.float64(1.43)), 2025: (44, 217, np.float64(0.93)), 2026: (54, 158, np.float64(2.15))}
+
+=== Whole system re-run (main book Rs 10L + add-on book Rs 15L pot; P&L incl. open positions at latest close) ===
+                        trades    win  stopped   avg  core  avg_loss  worst  main_L  add_L  system_L
+window     stop                                                                                     
+2022-07 -> -10% (live)    1682  54.04    40.90  6.89  1.14    -11.37 -70.73   23.91  39.67     63.58
+2026       -10% (live)     356  49.72    45.51  4.44 -0.32    -11.11 -22.82    3.82   3.61      7.43
+2022-07 -> -20%           1297  62.91    15.19  8.89  2.71    -13.89 -67.51   23.16  38.58     61.74
+2026       -20%            249  57.83    17.27  7.46  0.81    -13.61 -30.10    3.86   1.14      5.00
+2022-07 -> -25%           1248  62.98     7.85  8.38  2.68    -13.53 -67.51   20.94  42.36     63.30
+2026       -25%            250  58.40     9.60  6.96  0.04    -14.72 -31.61    3.50   1.67      5.18
+
+Realized P&L by entry year (Rs L), Jul 2022 window: main book / system
+             main2022  main2023  main2024  main2025  main2026  sys2022  sys2023  sys2024  sys2025  sys2026
+stop                                                                                                      
+-10% (live)      0.68     12.53      5.78      1.27      2.93     1.54    33.52    14.47     6.92     5.68
+-20%             0.77     11.20      4.73      1.99      4.35     0.79    27.51    14.49     9.05     9.24
+-25%             0.69     10.97      4.15      1.97      3.13     0.76    32.24    11.00    11.31     7.59

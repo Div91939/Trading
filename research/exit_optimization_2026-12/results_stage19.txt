@@ -1,0 +1,30 @@
+Stage 19: Rs 10k per trade (100 slots in the Rs 10L book) and/or add-ons
+starting at +10% (then every +5%) instead of +20%. Add-on size Rs 10k or 20k;
+add-on pot Rs 15L throughout. Live exit, charges (the fixed Rs 15.93 DP charge
+per sell weighs twice as much on Rs 10k), realistic fills.
+Run: python run_stage19.py -> results_stage19.txt
+P&L Rs lakh incl. open positions. main_cap_L / add_cap_L = average capital actually in use; ret_on_cap_pa = system P&L per rupee in use per year; add_skipped = add-ons refused, pot full
+                                                            trades  fires_skipped  stopped   avg  core  stop_loss_L  main_cap_L  main_L  addons  add_skipped  add_avg  add_core  add_cap_L  add_L  system_L  ret_on_cap_pa
+window     config                                                                                                                                                                                                         
+2022-07 -> LIVE: Rs 20k trades, add-ons from +20% (Rs 20k)    1627           2381    40.07  7.50  1.53       -16.05        8.83   25.17    1824         2263    10.35      3.85       9.91  38.55     63.72          73.80
+           Rs 20k trades, add-ons from +10% (Rs 20k)          1627           2381    40.07  7.50  1.53       -16.05        8.83   25.17    2213         3388     9.25      2.95      11.44  42.35     67.52          72.31
+           Rs 10k trades, add-ons from +20% (Rs 10k)          2211              0    39.76  6.65  1.02       -10.85        5.91   15.21    3284         1808     9.59      3.23       8.80  31.96     47.16          69.63
+           Rs 10k trades, add-ons from +20% (Rs 20k)          2211              0    39.76  6.65  1.02       -10.85        5.91   15.21    1919         3173    10.53      3.81      10.63  41.30     56.51          74.15
+           Rs 10k trades, add-ons from +10% (Rs 10k)          2211              0    39.76  6.65  1.02       -10.85        5.91   15.21    4097         3051     8.21      2.11      10.42  34.38     49.59          65.91
+           Rs 10k trades, add-ons from +10% (Rs 20k)          2211              0    39.76  6.65  1.02       -10.85        5.91   15.21    2348         4838     8.10      1.92      11.98  39.47     54.68          66.37
+2026       LIVE: Rs 20k trades, add-ons from +20% (Rs 20k)     342            714    47.66  4.77 -0.35        -3.88        9.11    3.99     377          330     5.48      1.99       9.07   4.92      8.91          49.96
+           Rs 20k trades, add-ons from +10% (Rs 20k)           342            714    47.66  4.77 -0.35        -3.88        9.11    3.99     452          544     5.27      1.09      10.67   6.16     10.15          52.33
+           Rs 10k trades, add-ons from +20% (Rs 10k)           515              0    47.77  5.25 -1.10        -2.95        6.82    3.22     726          400     5.58      0.43       8.22   4.50      7.71          52.30
+           Rs 10k trades, add-ons from +20% (Rs 20k)           515              0    47.77  5.25 -1.10        -2.95        6.82    3.22     429          697     6.65      0.89      10.04   6.61      9.82          59.43
+           Rs 10k trades, add-ons from +10% (Rs 10k)           515              0    47.77  5.25 -1.10        -2.95        6.82    3.22     913          638     4.85     -0.54      10.06   5.19      8.40          50.78
+           Rs 10k trades, add-ons from +10% (Rs 20k)           515              0    47.77  5.25 -1.10        -2.95        6.82    3.22     503         1086     6.16      0.08      11.64   7.44     10.65          58.87
+
+Realized system P&L by entry year (Rs L), Jul 2022 window:
+                                                 sys2022  sys2023  sys2024  sys2025  sys2026
+config                                                                                      
+LIVE: Rs 20k trades, add-ons from +20% (Rs 20k)     0.58    31.45    14.08     8.40     7.66
+Rs 20k trades, add-ons from +10% (Rs 20k)           1.32    32.17    16.14     6.85     8.86
+Rs 10k trades, add-ons from +20% (Rs 10k)          -0.23    23.31    12.47     4.33     6.31
+Rs 10k trades, add-ons from +20% (Rs 20k)           0.63    26.13    13.74     6.56     8.04
+Rs 10k trades, add-ons from +10% (Rs 10k)           0.43    24.43    12.56     4.21     6.69
+Rs 10k trades, add-ons from +10% (Rs 20k)           1.52    26.70    13.15     4.14     7.22

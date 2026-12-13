@@ -1,0 +1,44 @@
+Stage 18: conviction sizing by market regime (same trades, different stake).
+Regime facts at the fire-day close (known at the 15:15 scan):
+  breadth = % of universe stocks above their own 50-day MA
+  fires   = number of REV/MOM signals firing across both universes that day
+Tiers (cuts are quantiles of fires in EARLIER years only, refreshed each Jan):
+  HIGH  = washed out: breadth <= its 20th pct, or fires >= its 80th pct
+  LOW   = lone signal in an ordinary market: fires <= its 40th pct and breadth
+          between its 20th and 80th pct
+  NORMAL = everything else
+Stake = Rs 20k x multiplier for the tier. The book counts RUPEES: at most Rs 10L
+open; a fire that doesn't fit is skipped (MOM first, as live). Add-ons unchanged
+(Rs 20k each, Rs 15L pot). Live exit, charges, realistic fills.
+Walk-forward window: entries from 1 Jan 2023 (2022 only supplies thresholds).
+Run: python run_stage18.py -> results_stage18.txt
+Walk-forward cuts (from earlier years' fires):
+        b20    b80   f40   f80
+2023  33.64  60.91   6.0  32.0
+2024  28.83  82.30   6.0  28.0
+2025  25.62  75.41   9.0  35.0
+2026  21.43  69.60  10.0  39.0
+
+1. Live book (equal stakes), by tier and year: n / stopped % / avg net %
+          n                stopped                     avg                 
+year   2023 2024 2025 2026    2023  2024  2025  2026  2023  2024 2025  2026
+tier                                                                       
+HIGH    126  171  174  106    33.3  22.8  51.1  28.3  27.0  10.3 -0.4  14.5
+LOW      26   68  123  114    61.5  48.5  50.4  58.8  -9.1   9.7  1.7  -1.4
+NORMAL  152  165  137  111    19.1  49.1  41.6  53.2  17.6   2.7  3.4   8.0
+          n  stopped    avg  median
+tier                               
+HIGH    577    34.66  11.47    6.20
+LOW     331    53.78   1.44  -10.42
+NORMAL  565    40.00   7.94    3.23
+
+2. Sizing variants, entries 1 Jan 2023 -> now. P&L Rs lakh incl. open positions. stop_loss_L = P&L of stopped trades; avg_capital_L = time-weighted capital in the main book; ret_on_cap_pa = main-book P&L per rupee of that capital per year; main20xx = realized main-book P&L by entry year
+                     trades  skipped  stopped   avg  stop_loss_L  avg_capital_L  ret_on_cap_pa  main_L  add_L  system_L  main2023  main2024  main2025  main2026
+variant                                                                                                                                                        
+LIVE (all 1x)          1473     2219    41.00  7.86       -14.84           9.08          64.45   23.92  37.52     61.44     11.68      5.74      1.21      4.53
+HIGH 1.5x              1296     3004    41.36  6.69       -14.79           9.10          61.61   22.92  46.70     69.62     11.69      5.40      1.57      3.34
+HIGH 2x                1231     3273    41.75  6.95       -15.04           9.12          64.68   24.11  44.67     68.78     11.40      5.00      1.24      5.60
+LOW 0.5x               1608     1756    41.79  7.11       -13.54           8.70          65.56   23.30  41.12     64.43     11.79      4.95      1.39      4.66
+LOW skipped            1377     1682    39.58  8.15       -13.30           8.45          66.27   22.89  39.44     62.33     11.97      4.56      1.11      4.80
+HIGH 1.5x, LOW 0.5x    1446     2350    42.88  6.66       -13.83           8.75          65.63   23.47  49.16     72.64     12.00      4.64      1.70      4.61
+HIGH 2x, LOW 0.5x      1379     2680    42.35  6.02       -13.79           8.78          63.60   22.82  40.59     63.42     11.15      4.82      1.26      5.00
