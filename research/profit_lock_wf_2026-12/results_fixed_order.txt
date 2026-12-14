@@ -1,0 +1,25 @@
+                    order  live  final  diff
+alphabetical (production) 25.20  24.39 -0.81
+     reverse alphabetical 22.57  25.01  2.43
+     fixed random order 0 23.73  26.44  2.71
+     fixed random order 1 22.18  24.69  2.51
+     fixed random order 2 22.08  24.69  2.61
+     fixed random order 3 21.64  25.27  3.63
+     fixed random order 4 23.83  24.64  0.81
+     fixed random order 5 23.62  24.45  0.83
+     fixed random order 6 21.21  24.44  3.22
+     fixed random order 7 23.71  25.56  1.85
+     fixed random order 8 21.99  24.73  2.74
+     fixed random order 9 22.42  25.20  2.78
+    fixed random order 10 24.19  26.54  2.35
+    fixed random order 11 22.59  24.55  1.96
+    fixed random order 12 22.09  25.18  3.08
+    fixed random order 13 21.53  24.50  2.96
+    fixed random order 14 25.41  26.91  1.50
+    fixed random order 15 22.21  25.10  2.89
+    fixed random order 16 22.66  26.38  3.72
+    fixed random order 17 21.84  24.57  2.73
+    fixed random order 18 22.80  26.00  3.20
+    fixed random order 19 22.68  25.48  2.80
+
+fixed random orders: live mean 22.72 sd 1.05; final mean 25.27; diff mean +2.54, final better in 100%

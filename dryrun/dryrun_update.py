@@ -15,9 +15,33 @@ every run, straight from the CSVs Combined.py/Smallcap.py just updated. No
 separate state file to drift or corrupt -- correctness depends only on the
 CSVs being correct, same as the live scanners themselves.
 
-Scope: REV, MOM, REBOUND only (matches the research this dry run is built on
--- SURGE/A1/A5/SPRED are intentionally excluded here; see the note in
-daily_signals.yml). Combined REBOUND is NOT taken (since Dec 2026), matching
+QUALITY-PER-DEAL RULE (14 Dec 2026, research/quality_per_trade_2026-12/):
+the goal is net profit per deal, not volume. Settings below:
+  * ENTRIES: MOM + SURGE only (ENTRY_SIGNALS), the production check_mom /
+    check_surge of Combined.py and Smallcap.py. REV is no longer taken:
+    inside the MOM+SURGE book every REV variant lowered profit per deal.
+  * EXIT: -25% stop on the close, -30% intraday backstop; the first time the
+    high reaches +15% the stop jumps to +8% and a 6x ATR trail below the
+    highest close takes over; 45 days if never armed; armed winners switch to
+    a 10% trail at day 60 with no time limit.
+  * RE-ENTRY: after a losing exit (stop, backstop or 45-day time exit) the
+    stock is watched for 10 trading days; the first close above the sale price
+    buys Rs 20k again at that close, as part of the SAME deal (deal P&L = sum
+    of its legs). At most 1 re-buy per deal. A new fire during the watch starts
+    a new deal instead.
+  * ADD-ONS: rungs at +15/+20/+25/+30% above the leg's entry (max 4), sold
+    with the leg, Rs 15L pot.
+  Rs 10L book, Jul 2022 -> Dec 2026: ~132 deals/yr, avg +19% per deal, win
+  76%, ~30 of 50 slots in use on average.
+  Older settings are kept as switches so earlier research still reproduces
+  (ENTRY_SIGNALS = ("REV", "MOM"), HARD_STOP_PCT = 10, BACKSTOP_PCT = 20,
+  RATCHET_LOCK_PCT = 9, RATCHET_TRAIL_ATR = 3, REENTRY_ENABLED = False,
+  ADDON_START_PCT = 20, ADDON_MAX_RUNGS = None).
+Exit reason keys keep their old names (hard_stop_10pct = the hard stop,
+backstop_20pct = the intraday backstop) so older dashboards still read them.
+
+Scope before 14 Dec: REV, MOM, REBOUND only (SURGE/A1/A5/SPRED were excluded;
+see the note in daily_signals.yml). Combined REBOUND is NOT taken (since Dec 2026), matching
 production's REBOUND_ENABLED = False: in 2026 it did worse than random entry
 days (see research/exit_and_benchmark_2026-12/). COMBINED_REBOUND switches it
 back on for research that reproduces older studies. Smallcap REBOUND is also
@@ -129,7 +153,19 @@ ENTRY_MODE = "close"
 # at any time, Rs 20k per trade -> 50 slots. Fires that don't fit are skipped.
 MAX_CAPITAL_RS = 1000000
 MAX_OPEN_POSITIONS = int(MAX_CAPITAL_RS // TRADE_SIZE)
-PRIORITY = "mom_first"           # MOM > REV > REBOUND, then Combined first, then name
+PRIORITY = "mom_first"           # MOM > SURGE > REV > REBOUND, then Combined first, then name
+#
+# ENTRY_SIGNALS (14 Dec 2026): which fires the book takes. When several fire on
+# the same bar the label is REV, else SURGE, else MOM. ("REV", "MOM") = the
+# pre-14-Dec book. REBOUND is governed by COMBINED_REBOUND / SMALLCAP_REBOUND.
+ENTRY_SIGNALS = ("MOM", "SURGE")
+#
+# RE-ENTRY WATCH (14 Dec 2026): see the module docstring.
+REENTRY_ENABLED = True
+REENTRY_AFTER = ("hard_stop_10pct", "backstop_20pct", "time_exit")   # losing exits
+REENTRY_DAYS = 10                # trading days watched after the sale
+REENTRY_ABOVE_PCT = 0.0          # re-buy on the first close > sale price * (1 + this %)
+REENTRY_MAX = 1                  # re-buys per deal
 #
 # Fills -- stops are not magic:
 #   * a stop (hard or trailing) that the stock GAPS THROUGH fills at that
@@ -175,10 +211,15 @@ TRAIL_ATR_MULT = 1.5
 #   * time limit: 45 trading days if never armed, 60 once armed
 # Rs 10L budget, 2022-07 -> 2026-12: avg +6.0%/trade (legacy +2.2%), +1.6%
 # even without the best 5% of trades (legacy -0.0%), P&L Rs 21.8L (16.5L).
+#
+# 14 Dec 2026 (research/profit_lock_wf_2026-12/ and quality_per_trade_2026-12/):
+# lock +8% (was +9%), trail 6x ATR (was 3x), hard stop -25% (was -10%),
+# backstop -30% (was -20%). The 3x ATR trail sold runners between day ~20 and
+# day 60; any lock from +6% to +9% scores the same within noise.
 EXIT_MODE = "ratchet"
 RATCHET_ARM_PCT = 15.0
-RATCHET_LOCK_PCT = 9.0
-RATCHET_TRAIL_ATR = 3.0
+RATCHET_LOCK_PCT = 8.0
+RATCHET_TRAIL_ATR = 6.0
 RATCHET_TRAIL_MIN = 2.0
 RATCHET_ATR_FALLBACK = 4.0       # ATR% used if the entry day's ATR is missing
 RATCHET_MAX_DAYS = 45            # never reached +15%
@@ -189,8 +230,8 @@ RATCHET_WINNER_DAYS = 60         # reached +15%
 # time limit. None = old behaviour (sell at day 60). Research stage 9: main
 # book Rs 21.8L -> 23.0L, add-on book Rs 31.2L -> 38.0L (2022-07 -> 2026-12).
 RATCHET_LONG_TRAIL_PCT = 10.0
-HARD_STOP_PCT = 10.0
-BACKSTOP_PCT = 20.0
+HARD_STOP_PCT = 25.0             # checked on the close (was 10 before 14 Dec 2026)
+BACKSTOP_PCT = 30.0              # resting intraday order (was 20 before 14 Dec 2026)
 #
 # ADD-ON BOOK (Dec 2026): adds to winners from a SEPARATE pot, outside the
 # main budget. Each time an open position first CLOSES at +20% above its
@@ -202,9 +243,16 @@ BACKSTOP_PCT = 20.0
 # Research (stage 8D, research/exit_optimization_2026-12/): from +20% every
 # +5% with a Rs 10L pot made Rs 23.0L extra over 2022-07 -> 2026-12, avg
 # +6.8% per add-on, positive every year even without the best 5% of add-ons.
+#
+# 14 Dec 2026 (research/quality_per_trade_2026-12/, follow-up 2): rungs start at
+# +15% and stop after 4 (+15/+20/+25/+30%). The unlimited ladder from +20% made
+# 93% of its profit from 10 parent trades (an add-on outside them averaged
+# +1.7%); the capped ladder averages +6.7% outside them, positive every year.
+# Add-ons are counted per LEG (a re-buy leg ladders from its own entry price).
 ADDON_ENABLED = True
-ADDON_START_PCT = 20.0
+ADDON_START_PCT = 15.0
 ADDON_STEP_PCT = 5.0
+ADDON_MAX_RUNGS = 4              # None = unlimited (pre-14-Dec behaviour)
 ADDON_SIZE = 20000.0
 ADDON_POT_RS = 1500000
 ADDON_SKIP_LOCKED_UP = True
@@ -244,13 +292,13 @@ EXIT_LABEL = {              # 3-bucket summary kept for older dashboards/researc
 }
 # Exit buckets shown on the dashboard, by how the trade actually ended
 EXIT_BUCKETS = [
-    ("long_trail", "10% trail after day 60 (big winners)"),
-    ("trail_stop", "Trailing stop (ran past +15%)"),
-    ("profit_lock", "Profit lock (+9% after reaching +15%)"),
-    ("time_exit", "Time limit (45d, never reached +15%)"),
+    ("long_trail", f"{RATCHET_LONG_TRAIL_PCT:g}% trail after day {RATCHET_WINNER_DAYS} (big winners)"),
+    ("trail_stop", f"Trailing stop ({RATCHET_TRAIL_ATR:g}x ATR, ran past +{RATCHET_ARM_PCT:g}%)"),
+    ("profit_lock", f"Profit lock (+{RATCHET_LOCK_PCT:g}% after reaching +{RATCHET_ARM_PCT:g}%)"),
+    ("time_exit", f"Time limit ({RATCHET_MAX_DAYS}d, never reached +{RATCHET_ARM_PCT:g}%)"),
     ("day30_time", "30-day timeout (old exit)"),
-    ("hard_stop_10pct", "Stop loss (−10% on close)"),
-    ("backstop_20pct", "Backstop (−20% intraday)"),
+    ("hard_stop_10pct", f"Stop loss (−{HARD_STOP_PCT:g}% on close)"),
+    ("backstop_20pct", f"Backstop (−{BACKSTOP_PCT:g}% intraday)"),
     ("split_cutoff", "Closed before an unadjusted split (data issue)"),
 ]
 
@@ -438,19 +486,21 @@ def _stock(universe, name, df, fired):
     ratio = c / pc
     bad = (np.where(((ratio < SPLIT_DROP) | (ratio > SPLIT_JUMP)) & (h != l))[0]
            if SPLIT_QUARANTINE else [])
+    quar = np.zeros(len(c), bool)
     for j in bad:
         ARTIFACTS.append(dict(universe=universe, stock=name, date=_dt(df["Date"].iloc[j]),
                               ratio=round(float(pc[j] / c[j]), 2)))
         for i in range(max(0, j - MAX_HOLD - 10), min(len(c), j + SPLIT_AFTER_BARS + 1)):
             fired[i] = None
+            quar[i] = True
     return dict(universe=universe, name=name, dates=df["Date"].values, o=o, h=h, l=l, c=c,
-                atr_pct=atr_pct, fired=fired,
+                atr_pct=atr_pct, fired=fired, quar=quar,
                 artifact_dates=[pd.Timestamp(df["Date"].iloc[j]) for j in bad])
 
 
 def collect_combined():
-    """Per-bar fired signal for every Combined stock (REV / MOM / REBOUND,
-    first match wins). Position-independent: the book decides what's taken."""
+    """Per-bar fired signal for every Combined stock (ENTRY_SIGNALS, then
+    REBOUND if switched on; first match wins). Position-independent: the book decides what's taken."""
     ARTIFACTS[:] = [a for a in ARTIFACTS if a["universe"] != "combined"]
     stocks, stock_series = [], {}
     for name, cfg in C.STOCKS.items():
@@ -465,10 +515,13 @@ def collect_combined():
         sigs = cfg.get("Signals", "BOTH")
         allow_rev, allow_mom = sigs in ("REV", "BOTH"), sigs in ("MOM", "BOTH")
         fired = [None] * len(df)
+        take_rev, take_mom, take_surge = ("REV" in ENTRY_SIGNALS, "MOM" in ENTRY_SIGNALS, "SURGE" in ENTRY_SIGNALS)
         for i in range(252, len(df)):
-            if allow_rev and C.check_rev(ind, i):
+            if take_rev and allow_rev and C.check_rev(ind, i):
                 fired[i] = "REV"
-            elif allow_mom and C.check_mom(ind, i):
+            elif take_surge and C.check_surge(ind, i):
+                fired[i] = "SURGE"
+            elif take_mom and allow_mom and C.check_mom(ind, i):
                 fired[i] = "MOM"
             elif COMBINED_REBOUND:
                 reb, _p = C.check_rebound(ind, i)
@@ -502,10 +555,13 @@ def collect_smallcap():
         stock_series[name] = (df["Date"].values, df["Close"].values.astype(float))
         F = S.compute_indicators(df)
         fired = [None] * len(df)
+        take_rev, take_mom, take_surge = ("REV" in ENTRY_SIGNALS, "MOM" in ENTRY_SIGNALS, "SURGE" in ENTRY_SIGNALS)
         for i in range(252, len(df)):
-            if S.check_rev(F, i):
+            if take_rev and S.check_rev(F, i):
                 fired[i] = "REV"
-            elif S.check_mom(F, i):
+            elif take_surge and S.check_surge(F, i):
+                fired[i] = "SURGE"
+            elif take_mom and S.check_mom(F, i):
                 fired[i] = "MOM"
             elif SMALLCAP_REBOUND:
                 # check_rebound returns (bool, prob): unpack, never test the tuple
@@ -516,13 +572,13 @@ def collect_smallcap():
     return stocks, stock_series
 
 
-_SIG_RANK = {"REV": 0, "MOM": 1, "REBOUND": 2}
+_SIG_RANK = {"REV": 0, "MOM": 1, "REBOUND": 2, "SURGE": 3}
 
 
 def _rank(cands, priority):
     """Order same-day candidates when the book can't take them all."""
-    if priority == "mom_first":         # MOM > REV > REBOUND, Combined first, then name
-        order = {"MOM": 0, "REV": 1, "REBOUND": 2}
+    if priority == "mom_first":         # MOM > SURGE > REV > REBOUND, Combined first, then name
+        order = {"MOM": 0, "SURGE": 1, "REV": 2, "REBOUND": 3}
         key = lambda x: (order[x["signal"]], x["universe"] != "combined", x["name"])
     elif priority == "signal":          # REV > MOM > REBOUND, Combined first, then name
         key = lambda x: (_SIG_RANK[x["signal"]], x["universe"] != "combined", x["name"])
@@ -557,30 +613,140 @@ def _cut_at_split(s, entry_idx, res):
     return res
 
 
+def _leg_record(s, deal_id, leg_no, signal, fire_date, entry_idx, entry_price, res):
+    """One position (leg) as the old engine reported a trade."""
+    base = dict(universe=s["universe"], stock=s["name"], signal=signal, fire_date=pd.Timestamp(fire_date),
+                deal_id=deal_id, leg=leg_no, entry_date=pd.Timestamp(s["dates"][entry_idx]), entry_price=entry_price)
+    if res["status"] == "closed":
+        gross_pct = (res["exit_price"] / entry_price - 1) * 100
+        sell_value = TRADE_SIZE * res["exit_price"] / entry_price
+        ch = charges_rs(TRADE_SIZE, sell_value)
+        pnl = sell_value - TRADE_SIZE - ch
+        return dict(base, status="closed", exit_date=pd.Timestamp(res["exit_date"]), exit_day=res["exit_day"],
+                    exit_reason=res["exit_reason"], exit_price=res["exit_price"],
+                    circuit_delayed=res["circuit_delayed"], gross_ret_pct=gross_pct, charges_rs=ch,
+                    ret_pct=pnl / TRADE_SIZE * 100, pnl_rs=pnl)
+    mark_value = TRADE_SIZE * res["mark_price"] / entry_price
+    ch = charges_rs(TRADE_SIZE, mark_value)          # estimated round trip
+    upnl = mark_value - TRADE_SIZE - ch
+    return dict(base, status="open", days_held=res["days_held"], mark_date=res["mark_date"],
+                mark_price=res["mark_price"], charges_rs=ch,
+                unrealized_pct=upnl / TRADE_SIZE * 100, unrealized_pnl_rs=upnl,
+                trailing_active=res["trailing_active"], peak=res["peak"],
+                stop_level=res["stop_level"], exit_blocked=res["exit_blocked"])
+
+
+def _deal_from_legs(legs, watching):
+    """Merge a deal's legs (each Rs TRADE_SIZE, in order) into one record with
+    the old trade fields, so everything downstream works per DEAL:
+    ret_pct / pnl_rs = sum over legs on Rs TRADE_SIZE; entry = first leg;
+    exit = last leg; exit_day = trading days actually held (sum over legs)."""
+    first, last = legs[0], legs[-1]
+    closed_legs = [x for x in legs if x["status"] == "closed"]
+    realized = sum(x["pnl_rs"] for x in closed_legs)
+    leg_view = [dict(leg=x["leg"], entry_date=x["entry_date"], entry_price=x["entry_price"], status=x["status"],
+                     exit_date=x.get("exit_date"), exit_price=x.get("exit_price"), exit_reason=x.get("exit_reason"),
+                     ret_pct=x.get("ret_pct", x.get("unrealized_pct")), trail_pct=x.get("trail_pct"),
+                     days=x.get("exit_day", x.get("days_held")))
+                for x in legs]
+    base = dict(universe=first["universe"], stock=first["stock"], signal=first["signal"],
+                fire_date=first["fire_date"], deal_id=first["deal_id"], entry_date=first["entry_date"],
+                entry_price=first["entry_price"], legs=leg_view, n_legs=len(legs),
+                rebought=len(legs) > 1, _legs=legs)
+    if last["status"] == "closed":
+        gross = sum((x["exit_price"] / x["entry_price"] - 1) * 100 for x in legs)
+        ch = sum(x["charges_rs"] for x in legs)
+        return dict(base, status="closed", exit_date=last["exit_date"], exit_price=last["exit_price"],
+                    exit_reason=last["exit_reason"], exit_day=sum(x["exit_day"] for x in legs),
+                    circuit_delayed=any(x["circuit_delayed"] for x in legs), gross_ret_pct=gross,
+                    charges_rs=ch, ret_pct=realized / TRADE_SIZE * 100, pnl_rs=realized,
+                    reentry_watch=watching)
+    upnl = realized + last["unrealized_pnl_rs"]
+    return dict(base, status="open", days_held=sum(x["exit_day"] for x in closed_legs) + last["days_held"],
+                mark_date=last["mark_date"], mark_price=last["mark_price"],
+                charges_rs=sum(x["charges_rs"] for x in legs),
+                unrealized_pct=upnl / TRADE_SIZE * 100, unrealized_pnl_rs=upnl,
+                trailing_active=last["trailing_active"], peak=last["peak"], stop_level=last["stop_level"],
+                exit_blocked=last["exit_blocked"], leg_entry_price=last["entry_price"],
+                leg_entry_date=last["entry_date"])
+
+
 def run_book(stocks, start_date=None, max_open="default", priority=None, entry_mode=None):
-    """One shared book across all universes, walked date by date.
-    Returns (closed, open_positions, pending_entries, skipped)."""
+    """One shared book across all universes, walked trading day by trading day.
+    Each position (leg) is resolved by simulate_live when it is opened; a slot
+    is busy from its entry close until its exit day. After a losing exit
+    (REENTRY_AFTER) the stock is watched for REENTRY_DAYS bars and re-bought
+    at the first close above the sale price (same deal), before that day's new
+    fires are ranked. Returns (closed_deals, open_deals, pending_entries,
+    skipped); every deal carries its legs (deal["_legs"])."""
     start_date = START_DATE if start_date is None else pd.Timestamp(start_date)
     max_open = MAX_OPEN_POSITIONS if max_open == "default" else max_open   # None = no cap
     priority = priority or PRIORITY
     entry_mode = entry_mode or ENTRY_MODE
 
-    by_date = defaultdict(list)
+    by_date, all_dates = defaultdict(list), set()
+    pos_of = {}
     for s in stocks:
         start_i = int(np.searchsorted(s["dates"], np.datetime64(start_date)))
+        pos_of[(s["universe"], s["name"])] = {d: k for k, d in enumerate(s["dates"])}
         for i in range(max(252, start_i), len(s["c"])):
+            all_dates.add(s["dates"][i])
             if s["fired"][i] is not None:
                 ret5 = s["c"][i] / s["c"][i - 5] * 100 - 100 if i >= 5 else 0.0
                 by_date[s["dates"][i]].append(dict(stock=s, i=i, signal=s["fired"][i],
                                                    universe=s["universe"], name=s["name"], ret5=ret5))
 
-    closed, openp, pending, skipped = [], [], [], []
+    legs_by_deal = defaultdict(list)
+    deal_meta = {}
+    pending, skipped = [], []
     busy_until = {}        # (universe, name) -> last busy date (inclusive); None = still open
-    active = []            # exit dates of positions occupying a slot (None = open)
-    for d in sorted(by_date):
+    active = []            # exit dates of legs occupying a slot (None = open)
+    watch = {}             # (universe, name) -> dict(deal, sell_px, x_idx, until_idx, stock)
+    next_deal = [0]
+
+    def open_leg(s, entry_idx, entry_price, deal_id, signal, fire_date):
+        res = simulate_live(s["o"], s["h"], s["l"], s["c"], s["dates"], entry_idx, entry_price,
+                            trail_pct=trail_pct_for(s["atr_pct"][entry_idx]))
+        res = _cut_at_split(s, entry_idx, res)
+        leg_no = len(legs_by_deal[deal_id]) + 1
+        rec = _leg_record(s, deal_id, leg_no, signal, fire_date, entry_idx, entry_price, res)
+        legs_by_deal[deal_id].append(rec)
+        key = (s["universe"], s["name"])
+        if res["status"] == "closed":
+            busy_until[key] = pd.Timestamp(res["exit_date"]).to_datetime64()
+            active.append(busy_until[key])
+            if (REENTRY_ENABLED and res["exit_reason"] in REENTRY_AFTER
+                    and deal_meta[deal_id]["rebuys"] < REENTRY_MAX):
+                x = entry_idx + res["exit_day"]
+                watch[key] = dict(deal=deal_id, sell_px=res["exit_price"], x_idx=x,
+                                  until_idx=x + REENTRY_DAYS, stock=s)
+        else:
+            busy_until[key] = None
+            active.append(None)
+
+    for d in sorted(all_dates):
         active = [x for x in active if x is None or x > d]
+        # 1) re-entry watches (same deal), before new fires
+        for key in list(watch):
+            w = watch[key]; s = w["stock"]
+            j = pos_of[key].get(d)
+            if j is None or j <= w["x_idx"]:
+                continue
+            if j > w["until_idx"] or busy_until.get(key, 0) is None:
+                del watch[key]
+                continue
+            c = s["c"]
+            if (c[j] > w["sell_px"] * (1 + REENTRY_ABOVE_PCT / 100) and not s["quar"][j]
+                    and not _locked_up(s["o"], s["h"], s["l"], c, j)):
+                if max_open is not None and len(active) >= max_open:
+                    continue                        # no slot today: keep watching
+                del watch[key]
+                deal_meta[w["deal"]]["rebuys"] += 1
+                m = deal_meta[w["deal"]]
+                open_leg(s, j, c[j], w["deal"], m["signal"], m["fire_date"])
+        # 2) new fires
         eligible = []
-        for cand in by_date[d]:
+        for cand in by_date.get(d, []):
             key = (cand["universe"], cand["name"])
             if key in busy_until and (busy_until[key] is None or busy_until[key] >= d):
                 continue
@@ -602,37 +768,24 @@ def run_book(stocks, start_date=None, max_open="default", priority=None, entry_m
             entry_price = s["c"][entry_idx] if entry_mode == "close" else s["o"][entry_idx]
             if not entry_price > 0:
                 continue
-            entry_date = pd.Timestamp(s["dates"][entry_idx])
-            res = simulate_live(s["o"], s["h"], s["l"], s["c"], s["dates"], entry_idx, entry_price,
-                                trail_pct=trail_pct_for(s["atr_pct"][i]))
-            res = _cut_at_split(s, entry_idx, res)
             key = (s["universe"], s["name"])
-            if res["status"] == "closed":
-                gross_pct = (res["exit_price"] / entry_price - 1) * 100
-                sell_value = TRADE_SIZE * res["exit_price"] / entry_price
-                ch = charges_rs(TRADE_SIZE, sell_value)
-                pnl = sell_value - TRADE_SIZE - ch
-                closed.append(dict(base, entry_date=entry_date, entry_price=entry_price,
-                                   exit_date=pd.Timestamp(res["exit_date"]), exit_day=res["exit_day"],
-                                   exit_reason=res["exit_reason"], exit_price=res["exit_price"],
-                                   circuit_delayed=res["circuit_delayed"],
-                                   gross_ret_pct=gross_pct, charges_rs=ch,
-                                   ret_pct=pnl / TRADE_SIZE * 100, pnl_rs=pnl))
-                busy_until[key] = pd.Timestamp(res["exit_date"]).to_datetime64()
-                active.append(busy_until[key])
-            else:
-                mark_value = TRADE_SIZE * res["mark_price"] / entry_price
-                ch = charges_rs(TRADE_SIZE, mark_value)          # estimated round trip
-                upnl = mark_value - TRADE_SIZE - ch
-                openp.append(dict(base, entry_date=entry_date, entry_price=entry_price,
-                                  days_held=res["days_held"], mark_date=res["mark_date"],
-                                  mark_price=res["mark_price"], charges_rs=ch,
-                                  unrealized_pct=upnl / TRADE_SIZE * 100, unrealized_pnl_rs=upnl,
-                                  trailing_active=res["trailing_active"], peak=res["peak"],
-                                  stop_level=res["stop_level"], exit_blocked=res["exit_blocked"]))
-                busy_until[key] = None
-                active.append(None)
+            watch.pop(key, None)                        # a fresh fire starts a new deal
+            next_deal[0] += 1
+            deal_meta[next_deal[0]] = dict(rebuys=0, signal=cand["signal"], fire_date=pd.Timestamp(d))
+            open_leg(s, entry_idx, entry_price, next_deal[0], cand["signal"], pd.Timestamp(d))
+
+    watching = {w["deal"] for w in watch.values()}
+    closed, openp = [], []
+    for deal_id in sorted(legs_by_deal):
+        dl = _deal_from_legs(legs_by_deal[deal_id], deal_id in watching)
+        (closed if dl["status"] == "closed" else openp).append(dl)
     return closed, openp, pending, skipped
+
+
+def all_legs(closed, openp):
+    """Flatten deals back into their legs (positions), in entry order."""
+    out = [x for d in closed + openp for x in d.get("_legs", [d])]
+    return sorted(out, key=lambda x: (pd.Timestamp(x["entry_date"]), x["stock"]))
 
 
 def ratchet_stop_path(s, entry_idx, end_idx, entry_price, trail_pct):
@@ -663,17 +816,36 @@ def ratchet_stop_path(s, entry_idx, end_idx, entry_price, trail_pct):
 
 def attach_chart_info(stocks, closed, openp):
     """Adds trail_pct and stop_path to each deal for the dashboard's
-    click-a-trade candlestick chart. Doesn't change any result."""
+    click-a-trade candlestick chart. stop_path runs from the deal's first
+    entry day to its last exit (or the latest bar); days between a sale and a
+    re-buy are None. Doesn't change any result."""
     by_key = {(s["universe"], s["name"]): s for s in stocks}
     for t, is_open in [(t, False) for t in closed] + [(t, True) for t in openp]:
         s = by_key[(t["universe"], t["stock"])]
-        e = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(t["entry_date"]))))
+        e0 = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(t["entry_date"]))))
         fire = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(t["fire_date"]))))
-        end = len(s["c"]) - 1 if is_open else int(np.searchsorted(
-            s["dates"], np.datetime64(pd.Timestamp(t["exit_date"]))))
         t["trail_pct"] = trail_pct_for(s["atr_pct"][fire])
-        t["stop_path"] = ([round(float(v), 2) for v in ratchet_stop_path(s, e, end, t["entry_price"], t["trail_pct"])]
-                          if EXIT_MODE == "ratchet" else None)
+        legs = t.get("_legs", [t])
+        last_end = e0
+        paths = []
+        for lg in legs:
+            e = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(lg["entry_date"]))))
+            end = len(s["c"]) - 1 if lg["status"] == "open" else int(np.searchsorted(
+                s["dates"], np.datetime64(pd.Timestamp(lg["exit_date"]))))
+            tp = trail_pct_for(s["atr_pct"][e])
+            lg["trail_pct"] = tp
+            paths.append((e, end, ratchet_stop_path(s, e, end, lg["entry_price"], tp) if EXIT_MODE == "ratchet" else None))
+            last_end = max(last_end, end)
+        for lv, lg in zip(t.get("legs", []), legs):
+            lv["trail_pct"] = lg["trail_pct"]
+        if EXIT_MODE != "ratchet":
+            t["stop_path"] = None
+            continue
+        sp = [None] * (last_end - e0 + 1)
+        for e, end, path in paths:
+            for k, v in enumerate(path):
+                sp[e - e0 + k] = round(float(v), 2)
+        t["stop_path"] = sp
 
 
 def chart_prices(stocks, views, pad_bars=25):
@@ -711,21 +883,27 @@ def run_addons(stocks, closed, openp):
     if not ADDON_ENABLED:
         return [], [], 0
     by_key = {(s["universe"], s["name"]): s for s in stocks}
-    first_level = int(round(ADDON_START_PCT / ADDON_STEP_PCT))
     events = []
-    for pos, is_open in [(p, False) for p in closed] + [(p, True) for p in openp]:
+    # one ladder per LEG (a re-buy leg ladders from its own entry price);
+    # rungs at ADDON_START_PCT, +ADDON_STEP_PCT, ... (at most ADDON_MAX_RUNGS)
+    for pos in all_legs(closed, openp):
+        is_open = pos["status"] == "open"
         s = by_key[(pos["universe"], pos["stock"])]
         c = s["c"]
         e = int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(pos["entry_date"]))))
         end = len(c) if is_open else int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(pos["exit_date"]))))
-        entry, level = pos["entry_price"], first_level
+        entry, n = pos["entry_price"], 0
+        level = ADDON_START_PCT
         for j in range(e + 1, end):
             if ADDON_SKIP_LOCKED_UP and _locked_up(s["o"], s["h"], s["l"], c, j):
                 continue
-            while c[j] >= entry * (1 + level * ADDON_STEP_PCT / 100):
+            while (c[j] >= entry * (1 + level / 100)
+                   and (ADDON_MAX_RUNGS is None or n < ADDON_MAX_RUNGS)):
                 events.append((pd.Timestamp(s["dates"][j]), level, pos["stock"], c[j], pos, is_open, s))
-                level += 1
+                level += ADDON_STEP_PCT
+                n += 1
     events.sort(key=lambda x: (x[0], x[1], x[2]))
+    deal_entry_of = {(d["stock"], d.get("deal_id")): d["entry_date"] for d in closed + openp}
     slots = int(ADDON_POT_RS // ADDON_SIZE)
     active, a_closed, a_open, skipped = [], [], [], 0
     for buy_date, level, _name, buy_px, pos, is_open, s in events:
@@ -733,8 +911,10 @@ def run_addons(stocks, closed, openp):
         if len(active) >= slots:
             skipped += 1
             continue
+        deal_entry = deal_entry_of.get((pos["stock"], pos.get("deal_id")), pos["entry_date"])
         base = dict(universe=pos["universe"], stock=pos["stock"], signal=pos["signal"],
-                    level_pct=level * ADDON_STEP_PCT, parent_entry_date=pd.Timestamp(pos["entry_date"]),
+                    level_pct=level, parent_entry_date=pd.Timestamp(pos["entry_date"]),
+                    deal_entry_date=pd.Timestamp(deal_entry),
                     parent_entry_price=pos["entry_price"], buy_date=buy_date, buy_price=buy_px)
         if is_open:
             mark = s["c"][-1]
@@ -773,7 +953,7 @@ def addon_block(a_closed, a_open, n_skipped, main_realized, main_unrealized):
         r.update(status="open", return_pct=r["unrealized_pct"], pnl=r["unrealized_pnl_rs"], exit_reason="open")
         rows.append(r)
     for r in rows:
-        for f in ("parent_entry_date", "buy_date", "exit_date", "mark_date"):
+        for f in ("parent_entry_date", "deal_entry_date", "buy_date", "exit_date", "mark_date"):
             if r.get(f) is not None:
                 r[f] = _dt(r[f])
     rows.sort(key=lambda r: r["buy_date"])
@@ -826,9 +1006,17 @@ def deal_records(closed, openp):
     """Unified open+closed list, one row per deal, with a status column and
     display-friendly aliases (return_pct / pnl / hold_days / exit_reason) so
     the dashboard can render both kinds in one table."""
+    def legs_view(r):
+        r.pop("_legs", None)
+        r["legs"] = [{k: (_dt(v) if k in ("entry_date", "exit_date") and v is not None else _native(v))
+                      for k, v in lg.items()} for lg in r.get("legs", [])]
+        for f in ("leg_entry_date",):
+            if r.get(f) is not None:
+                r[f] = _dt(r[f])
     out = []
     for t in closed:
         r = dict(t)
+        legs_view(r)
         r["status"] = "closed"
         r["return_pct"] = r["ret_pct"]
         r["pnl"] = r["pnl_rs"]
@@ -841,6 +1029,7 @@ def deal_records(closed, openp):
         out.append(r)
     for t in openp:
         r = dict(t)
+        legs_view(r)
         r["status"] = "open"
         r["return_pct"] = r["unrealized_pct"]
         r["pnl"] = r["unrealized_pnl_rs"]
@@ -881,11 +1070,10 @@ def avg_capital_deployed_rs(closed, openp, start_date, end_date):
     if end <= start:
         return 0.0
     delta = defaultdict(int)
-    for t in closed:
+    for t in all_legs(closed, openp):          # legs: a re-entry gap holds no capital
         delta[pd.Timestamp(t["entry_date"])] += 1
-        delta[pd.Timestamp(t["exit_date"])] -= 1
-    for t in openp:
-        delta[pd.Timestamp(t["entry_date"])] += 1
+        if t["status"] == "closed":
+            delta[pd.Timestamp(t["exit_date"])] -= 1
     events = sorted(delta.items())
     days = pd.date_range(start, end, freq="D")
     running, ei, total = 0, 0, 0
@@ -968,7 +1156,7 @@ def baseline_basket(stock_series, start_date, end_date):
 
 def signal_breakdown(closed):
     out = []
-    for sig in ("REV", "MOM", "REBOUND"):
+    for sig in ("MOM", "SURGE", "REV", "REBOUND"):
         trades = [t for t in closed if t["signal"] == sig]
         n = len(trades)
         if n == 0:
@@ -1009,7 +1197,14 @@ def build_summary(closed, openp, start_date, end_date, pending=(), skipped=()):
         realized_pnl_rs=round(realized, 2), unrealized_pnl_rs=round(unrealized, 2),
         total_pnl_rs=round(total_pnl, 2),
         capital_deployed_now_rs=n_open * TRADE_SIZE,
-        capital_deployed_all_time_rs=(n_closed + n_open) * TRADE_SIZE,
+        capital_deployed_all_time_rs=len(all_legs(list(closed), list(openp))) * TRADE_SIZE,
+        n_legs=len(all_legs(list(closed), list(openp))),
+        n_rebought=sum(1 for t in list(closed) + list(openp) if t.get("rebought")),
+        rebought_avg_ret_pct=(round(float(np.mean([t["ret_pct"] for t in closed if t.get("rebought")])), 2)
+                              if any(t.get("rebought") for t in closed) else None),
+        n_in_reentry_watch=sum(1 for t in closed if t.get("reentry_watch")),
+        avg_ex_top5_pct=(round(float(np.mean(sorted(returns, reverse=True)[max(1, int(round(len(returns) * 0.05))):])), 2)
+                         if len(returns) >= 20 else None),
         avg_capital_deployed_rs=round(avg_cap, 0),
         cagr_pct=(round(cagr_pct, 2) if cagr_pct is not None else None),
         days_elapsed=days_elapsed,
@@ -1119,7 +1314,7 @@ def benchmark_summary(closed):
                     random_avg_pct=(round(float(np.mean(rnd)), 2) if rnd else None),
                     signal_edge_pct=(round(strat - float(np.mean(rnd)), 2) if rnd else None))
     out = dict(all=agg(closed), by_signal=[])
-    for sig in ("MOM", "REV", "REBOUND"):
+    for sig in ("MOM", "SURGE", "REV", "REBOUND"):
         a = agg([t for t in closed if t["signal"] == sig])
         if a:
             out["by_signal"].append(dict(signal=sig, **a))
@@ -1158,12 +1353,22 @@ def build_view(stocks, c_series, s_series, start_date):
         "trade_size": TRADE_SIZE,
         "realism": dict(entry_mode=ENTRY_MODE, max_open_positions=MAX_OPEN_POSITIONS,
                         max_capital_rs=MAX_CAPITAL_RS, priority=PRIORITY,
+                        entry_signals=list(ENTRY_SIGNALS),
+                        hard_stop_pct=HARD_STOP_PCT, backstop_pct=BACKSTOP_PCT, arm_pct=RATCHET_ARM_PCT,
+                        lock_pct=RATCHET_LOCK_PCT, trail_atr=RATCHET_TRAIL_ATR,
+                        reentry=(f"after a losing exit, watch {REENTRY_DAYS} trading days; first close above the "
+                                 f"sale price{'' if not REENTRY_ABOVE_PCT else f' +{REENTRY_ABOVE_PCT:g}%'} buys again, "
+                                 f"same deal; max {REENTRY_MAX} re-buy" + ("s" if REENTRY_MAX > 1 else ""))
+                                if REENTRY_ENABLED else None,
                         exit=exit_rule_text(), exit_mode=EXIT_MODE,
                         combined_rebound=COMBINED_REBOUND, smallcap_rebound=SMALLCAP_REBOUND, gap_aware_stops=True, circuit_locks=True,
                         charges="delivery: STT 0.1% each side, stamp 0.015% buy, NSE txn + SEBI + GST, "
                                 f"DP Rs{DP_CHARGE_PER_SELL}/sell, brokerage Rs{BROKERAGE_PER_ORDER:g}/order"),
-        "addon_rule": (f"+Rs {ADDON_SIZE:,.0f} each time a position first closes at +{ADDON_START_PCT:g}% above its first "
-                       f"entry, then every further +{ADDON_STEP_PCT:g}%; sold with the position; separate pot of "
+        "addon_rule": (f"+Rs {ADDON_SIZE:,.0f} each time a position first closes at +{ADDON_START_PCT:g}% above its "
+                       f"entry, then every further +{ADDON_STEP_PCT:g}%"
+                       + (f", at most {ADDON_MAX_RUNGS} per position (+{ADDON_START_PCT:g}% to "
+                          f"+{ADDON_START_PCT + (ADDON_MAX_RUNGS - 1) * ADDON_STEP_PCT:g}%)" if ADDON_MAX_RUNGS else "")
+                       + f"; sold with the position (a re-buy leg ladders from its own entry); separate pot of "
                        f"Rs {ADDON_POT_RS:,.0f} (outside the main budget)") if ADDON_ENABLED else None,
         "combined": build_block(c_closed, c_open, c_series, start_date, end_date,
                                 pick(pending, "combined"), pick(skipped, "combined"),

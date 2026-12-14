@@ -1,0 +1,39 @@
+Budget 25 slots (Rs 5L), 20 seeds: live main 11.92L; FINAL - LIVE main +1.29L (P>0 0.95), core +0.50 (P 0.90), avg +1.42
+Budget 50 slots (Rs 10L), 20 seeds: live main 22.86L; FINAL - LIVE main +2.66L (P>0 1.00), core +0.45 (P 1.00), avg +1.45
+Budget 100 slots (Rs 20L), 20 seeds: live main 30.84L; FINAL - LIVE main +3.14L (P>0 1.00), core +0.34 (P 1.00), avg +1.17
+
+UNCAPPED LIVE: all avg 6.76 core 1.22 win 55.2
+y       2022    2023    2024    2025    2026
+n     195.00  341.00  591.00  585.00  568.00
+avg     3.36   20.17    7.02    0.64    5.92
+core    0.02   12.51    1.66   -2.75   -0.01
+win    56.92   69.79   60.24   45.81   50.35
+
+UNCAPPED FINAL H15→L8|T6: all avg 7.93 core 1.56 win 54.7
+y       2022    2023    2024    2025    2026
+n     187.00  325.00  539.00  551.00  539.00
+avg     3.24   21.45    8.79    1.55    7.08
+core   -0.03   13.39    2.43   -2.85    0.06
+win    56.68   69.54   59.18   45.55   50.09
+
+[2022-07-01 ->] LIVE: trades 1674, avg 7.53, core 1.60, win 55.4, main 25.20L, add-ons 38.69L
+                n    avg    win  main_L
+u        s                             
+combined MOM   40  17.88  55.00    1.43
+         REV  356   5.84  55.34    4.16
+smallcap MOM  296   8.01  57.09    4.74
+         REV  982   7.57  54.89   14.86
+  armed (best close>=+15%): 620, exit avg 30.6%, give-back median 17.8 pts, 90th pct 30.5, max 154.4; best>=+40% then exit <+20%: 17
+
+[2022-07-01 ->] FINAL H15→L8|T6: trades 1560, avg 7.82, core 1.47, win 53.8, main 24.39L, add-ons 55.48L
+                n    avg    win  main_L
+u        s                             
+combined MOM   40  15.63  60.00    1.25
+         REV  330   7.79  54.55    5.14
+smallcap MOM  289   8.90  58.13    5.15
+         REV  901   7.13  51.94   12.86
+  armed (best close>=+15%): 563, exit avg 32.9%, give-back median 18.0 pts, 90th pct 32.8, max 178.3; best>=+40% then exit <+20%: 18
+
+[2026-01-01 ->] LIVE: trades 389, avg 5.17, core 0.31, win 50.6, main 4.02L, add-ons 5.05L
+
+[2026-01-01 ->] FINAL H15→L8|T6: trades 369, avg 8.21, core 0.34, win 48.8, main 6.06L, add-ons 13.91L

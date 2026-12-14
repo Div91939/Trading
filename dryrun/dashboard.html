@@ -56,7 +56,9 @@
 
   .stocklist{display:flex; flex-wrap:wrap; gap:6px;}
   .pill{font-family:var(--mono); font-size:12px; padding:3px 9px; border-radius:20px; background:var(--panel2); border:1px solid var(--border);}
-  .pill.rev{border-color:#5b8def66;} .pill.mom{border-color:#fbbf2466;} .pill.rebound{border-color:#a78bfa66;}
+  .pill.rev{border-color:#5b8def66;} .pill.mom{border-color:#fbbf2466;} .pill.rebound{border-color:#a78bfa66;} .pill.surge{border-color:#34d39966;}
+  .legs{font-family:'Inter',sans-serif; font-size:11px; font-weight:600; padding:1px 7px; border-radius:20px; background:#22d3ee22; color:#22d3ee; margin-left:4px;}
+  .legs.watch{background:#fbbf2422; color:var(--warn);}
 
   .bucketbar{display:flex; height:22px; border-radius:6px; overflow:hidden; border:1px solid var(--border); margin-bottom:8px;}
   .bucketbar div{height:100%;}
@@ -151,7 +153,7 @@
 
   <footer>
     Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
-    REV + MOM (REBOUND only where switched on below), exactly Combined.py / Smallcap.py's live thresholds ·
+    <span id="footEntries"></span> ·
     <span id="footReb"></span> ·
     Entered the same day a signal fires, at that day's own close (live plan: scan ~15:15 IST, order before 15:30) · Rs <span id="footSize"></span>/trade, no sizing, one open position per stock at a time ·
     one shared book across both universes, <span id="footCap"></span> ·
@@ -187,11 +189,11 @@ const EXIT_STYLE = {
   time_exit: ['Time limit', 'failure_2'],
   day30_time: ['30-day timeout', 'failure_2'],
   hard_stop_10pct: ['Stop loss', 'failure_1'],
-  backstop_20pct: ['Backstop −20%', 'failure_1'],
+  backstop_20pct: ['Backstop (intraday)', 'failure_1'],
   split_cutoff: ['Closed before split (data)', 'failure_2'],
 };
 function signalPill(sig){
-  const cls = sig === 'REV' ? 'rev' : sig === 'MOM' ? 'mom' : 'rebound';
+  const cls = sig === 'REV' ? 'rev' : sig === 'MOM' ? 'mom' : sig === 'SURGE' ? 'surge' : 'rebound';
   return `<span class="pill ${cls}">${sig}</span>`;
 }
 function statusBadge(deal){
@@ -204,18 +206,21 @@ function statusBadge(deal){
 function renderTopCards(block){
   const s = block.summary;
   const cards = [
-    ['Open trades', s.trades_open + (s.trades_open ? ` (${esc(s.open_stock_names.slice(0,3).join(', '))}${s.open_stock_names.length>3?' +'+(s.open_stock_names.length-3):''})` : ''), ''],
+    ['Open deals', s.trades_open + (s.trades_open ? ` (${esc(s.open_stock_names.slice(0,3).join(', '))}${s.open_stock_names.length>3?' +'+(s.open_stock_names.length-3):''})` : ''), ''],
     ['Capital deployed now', fmtRs(s.capital_deployed_now_rs), ''],
-    ['Capital deployed all-time', fmtRs(s.capital_deployed_all_time_rs), 'recycled across ' + (s.trades_closed+s.trades_open) + ' entries'],
+    ['Capital deployed all-time', fmtRs(s.capital_deployed_all_time_rs), 'recycled across ' + (s.n_legs ?? (s.trades_closed+s.trades_open)) + ' buys (incl. re-buys)'],
     ['Realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
     ['Unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
     ['Total P&L', fmtRs(s.total_pnl_rs), pctClass(s.total_pnl_rs)],
     ['CAGR', s.cagr_pct===null ? '—' : fmtPct(s.cagr_pct,1), pctClass(s.cagr_pct), s.cagr_pct===null?'insufficient data yet':`on avg ${fmtRs(s.avg_capital_deployed_rs)} deployed`],
-    ['Avg / median return per trade', fmtPct(s.avg_return_pct)+' / '+fmtPct(s.median_return_pct), pctClass(s.avg_return_pct)],
-    ['Total return %', fmtPct(s.total_return_pct,1), pctClass(s.total_return_pct), 'sum of closed-trade returns'],
+    ['Avg / median return per deal', fmtPct(s.avg_return_pct)+' / '+fmtPct(s.median_return_pct), pctClass(s.avg_return_pct), 'net of charges; a re-bought deal counts once'],
+    ['Avg per deal without best 5%', fmtPct(s.avg_ex_top5_pct), pctClass(s.avg_ex_top5_pct), 'is it profitable without the big winners?'],
+    ['Total return %', fmtPct(s.total_return_pct,1), pctClass(s.total_return_pct), 'sum of closed-deal returns'],
     ['Avg P&L per deal', fmtRs(s.avg_pnl_per_deal_rs), pctClass(s.avg_pnl_per_deal_rs)],
     ['Avg / median holding days', (s.avg_hold_days??'—')+' / '+(s.median_hold_days??'—'), ''],
     ['Win rate', s.trades_closed ? s.win_rate_pct.toFixed(1)+'%' : '—', pctClass(s.win_rate_pct-50)],
+    ['Deals re-bought', String(s.n_rebought ?? 0), '', (s.rebought_avg_ret_pct != null ? 'avg ' + fmtPct(s.rebought_avg_ret_pct) + ' per re-bought deal' : 're-entry after a losing exit')
+      + (s.n_in_reentry_watch ? ' · ' + s.n_in_reentry_watch + ' in the 10-day re-entry watch now' : '')],
     ['Charges paid', fmtRs(s.charges_paid_rs), '', 'already deducted from P&L · gross realized ' + fmtRs(s.gross_realized_pnl_rs)],
     ['Fires skipped', String((s.n_skipped_book_full ?? 0) + (s.n_skipped_upper_circuit ?? 0)), '',
       (DATA.realism && DATA.realism.max_open_positions ? s.n_skipped_book_full + ' over budget (' + fmtRs(DATA.realism.max_capital_rs || DATA.realism.max_open_positions * DATA.trade_size) + ' max open)' : 'no position cap')
@@ -229,16 +234,16 @@ function renderTopCards(block){
 
 function renderBuckets(block){
   const s = block.summary;
-  if (!s.trades_closed) return `<div class="panel"><h2>How trades ended</h2><p class="note">No closed trades yet.</p></div>`;
+  if (!s.trades_closed) return `<div class="panel"><h2>How deals ended</h2><p class="note">No closed deals yet.</p></div>`;
   if (s.exit_buckets) {
     const color = {success:'var(--good)', failure_1:'var(--bad)', failure_2:'var(--warn)'};
     const b = s.exit_buckets;
     return `
   <div class="panel">
-    <h2>How trades ended <span class="tag">of ${s.trades_closed} closed trades</span></h2>
+    <h2>How deals ended <span class="tag">of ${s.trades_closed} closed deals (by the last sale)</span></h2>
     <div class="bucketbar">${b.map(x=>`<div style="width:${x.pct}%; background:${color[(EXIT_STYLE[x.key]||[0,'failure_2'])[1]]}"></div>`).join('')}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>Exit</th><th>Trades</th><th>Share</th><th>Profitable</th><th>Avg net</th><th>Net P&amp;L</th></tr></thead>
+      <thead><tr><th>Exit</th><th>Deals</th><th>Share</th><th>Profitable</th><th>Avg net</th><th>Net P&amp;L</th></tr></thead>
       <tbody>${b.map(x=>`<tr>
         <td><span class="dot" style="background:${color[(EXIT_STYLE[x.key]||[0,'failure_2'])[1]]}"></span> ${esc(x.label)}</td>
         <td>${x.n}</td><td>${x.pct}%</td><td>${x.win_pct}%</td>
@@ -484,7 +489,7 @@ function renderDeals(block){
   const pageRows = rows.slice(state.page*PAGE_SIZE, (state.page+1)*PAGE_SIZE);
 
   const cols = [
-    ['stock','Stock'], ['signal','Signal'], ['status','Status'],
+    ['stock','Stock'], ['signal','Signal'], ['status','Status'], ['n_legs','Buys'],
     ['entry_date','Entry date'], ['entry_price','Entry price'],
     ['exit_date','Exit/Mark date'], ['hold_days','Hold (d)'],
     ['return_pct','Return %'], ['pnl','P&L (Rs)'],
@@ -510,13 +515,14 @@ function renderDeals(block){
             <td>${esc(d.stock)} <span class="note">${esc(d.universe)}</span></td>
             <td>${signalPill(d.signal)}</td>
             <td>${statusBadge(d)}</td>
+            <td>${d.n_legs > 1 ? `2<span class="legs" title="Re-bought ${esc(d.legs[1].entry_date)} @ ${fmtPx(d.legs[1].entry_price)} after a ${esc((EXIT_STYLE[d.legs[0].exit_reason]||[d.legs[0].exit_reason])[0])}">↺ re-buy</span>` : (d.n_legs ?? 1)}${d.reentry_watch ? '<span class="legs watch" title="Sold at a loss; watching 10 trading days for a close above the sale price">watching</span>' : ''}</td>
             <td>${d.entry_date}</td>
             <td>${d.entry_price!==null?d.entry_price.toFixed(2):'—'}</td>
             <td>${d.exit_date || d.mark_date || '—'}</td>
             <td>${d.hold_days ?? '—'}</td>
             <td class="${pctClass(d.return_pct)}">${fmtPct(d.return_pct)}</td>
             <td class="${pctClass(d.pnl)}">${fmtRs(d.pnl)}</td>
-          </tr>`).join('') : `<tr><td colspan="9" style="font-family:'Inter',sans-serif; color:var(--text-faint);">No deals match.</td></tr>`}
+          </tr>`).join('') : `<tr><td colspan="10" style="font-family:'Inter',sans-serif; color:var(--text-faint);">No deals match.</td></tr>`}
       </tbody>
     </table>
     </div>
@@ -620,12 +626,16 @@ function dealChartSVG(d, block){
   const a = Math.max(0, ei - 15), b = Math.min(P.d.length - 1, xi + 10);
   const n = b - a + 1;
   const addons = (block.addons && block.addons.deals || []).filter(x =>
-    x.universe === d.universe && x.stock === d.stock && x.parent_entry_date === d.entry_date);
-  const e = d.entry_price, arm = e * 1.15, backstop = e * 0.8;
+    x.universe === d.universe && x.stock === d.stock && (x.deal_entry_date || x.parent_entry_date) === d.entry_date);
+  const RZ = DATA.realism || {};
+  const armPct = RZ.arm_pct ?? 15, bsPct = RZ.backstop_pct ?? 20;
+  const e = d.entry_price, arm = e * (1 + armPct / 100), backstop = e * (1 - bsPct / 100);
+  const legs = (d.legs && d.legs.length) ? d.legs
+    : [{entry_date: d.entry_date, entry_price: d.entry_price, status: d.status, exit_date: d.exit_date, exit_price: d.exit_price}];
   const sp = d.stop_path || [];
   let lo = Infinity, hi = -Infinity;
   for (let i = a; i <= b; i++){ lo = Math.min(lo, P.l[i]); hi = Math.max(hi, P.h[i]); }
-  for (const v of sp) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (const v of sp) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   hi = Math.max(hi, arm); lo = Math.min(lo, e * 0.9);
   const padY = (hi - lo) * 0.06; lo -= padY; hi += padY;
   const W = 1040, H = 440, L = 8, R = 62, T = 14, B = 30;
@@ -633,8 +643,12 @@ function dealChartSVG(d, block){
   const X = i => L + (i - a + 0.5) * cw;
   const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   const out = [];
-  // holding period shade
-  out.push(`<rect x="${X(ei) - cw/2}" y="${T}" width="${(xi - ei + 1) * cw}" height="${H - T - B}" fill="${C_BUY}" opacity="0.07"/>`);
+  // holding period shade, one band per leg (a re-entry gap stays unshaded)
+  legs.forEach(lg => {
+    const li = P.d.indexOf(lg.entry_date), lx = lg.status === 'closed' ? P.d.indexOf(lg.exit_date) : xi;
+    if (li >= 0 && lx >= 0)
+      out.push(`<rect x="${X(li) - cw/2}" y="${T}" width="${(lx - li + 1) * cw}" height="${H - T - B}" fill="${C_BUY}" opacity="0.07"/>`);
+  });
   // y grid + labels
   const step = niceStep((hi - lo) / 6);
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step){
@@ -645,9 +659,9 @@ function dealChartSVG(d, block){
   const hline = (v, col, dash, label) => out.push(
     `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-width="1" stroke-dasharray="${dash}" opacity="0.8"/>`
     + `<text x="${L + 4}" y="${Y(v) - 4}" fill="${col}" font-size="10.5">${label}</text>`);
-  hline(arm, C_ARM, '4 4', '+15% (arms lock + trail)');
-  hline(e, '#9aa2b1', '2 4', 'entry');
-  if (backstop > lo) hline(backstop, C_DN, '2 5', '−20% intraday backstop');
+  hline(arm, C_ARM, '4 4', `+${armPct}% (arms lock + trail)`);
+  hline(e, '#9aa2b1', '2 4', legs.length > 1 ? 'first entry' : 'entry');
+  if (backstop > lo) hline(backstop, C_DN, '2 5', `−${bsPct}% intraday backstop`);
   // candles
   for (let i = a; i <= b; i++){
     const up = P.c[i] >= P.o[i], col = up ? C_UP : C_DN;
@@ -658,9 +672,10 @@ function dealChartSVG(d, block){
   }
   // stop path (step line), entry day .. exit/mark day
   if (sp.length){
-    let p = '';
+    let p = '', on = false;
     sp.forEach((v, k) => { const i = ei + k; if (i > b) return;
-      p += (k ? `H${X(i) - cw/2}V${Y(v)}` : `M${X(i) - cw/2},${Y(v)}`) + `H${X(i) + cw/2}`; });
+      if (v === null) { on = false; return; }               // between a sale and a re-buy
+      p += (on ? `H${X(i) - cw/2}V${Y(v)}` : `M${X(i) - cw/2},${Y(v)}`) + `H${X(i) + cw/2}`; on = true; });
     out.push(`<path d="${p}" fill="none" stroke="${C_STOP}" stroke-width="2"/>`);
   }
   // markers
@@ -670,7 +685,14 @@ function dealChartSVG(d, block){
       : `${x},${y} ${x - s},${y - s * 1.6} ${x + s},${y - s * 1.6}`;
     out.push(`<polygon points="${pts}" fill="${col}" stroke="#0b0d12" stroke-width="1.5"><title>${title}</title></polygon>`);
   };
-  tri(X(ei), Y(e) + 2, 'up', C_BUY, `Buy ${fmtPx(e)} on ${d.entry_date}`);
+  legs.forEach((lg, n) => {
+    const li = P.d.indexOf(lg.entry_date);
+    if (li >= a && li <= b) tri(X(li), Y(lg.entry_price) + 2, 'up', C_BUY, `${n ? 'Re-buy' : 'Buy'} ${fmtPx(lg.entry_price)} on ${lg.entry_date}`);
+    if (n < legs.length - 1 && lg.status === 'closed') {           // a sale that was followed by a re-buy
+      const lx = P.d.indexOf(lg.exit_date);
+      if (lx >= a && lx <= b) tri(X(lx), Y(lg.exit_price) - 2, 'down', '#e8eaef', `Sell ${fmtPx(lg.exit_price)} on ${lg.exit_date}`);
+    }
+  });
   addons.forEach(x => { const i = P.d.indexOf(x.buy_date); if (i >= a && i <= b)
     out.push(`<circle cx="${X(i)}" cy="${Y(x.buy_price)}" r="5.5" fill="${C_ADD}" stroke="#0b0d12" stroke-width="1.5"><title>Add-on +${x.level_pct}% at ${fmtPx(x.buy_price)} on ${x.buy_date}</title></circle>`); });
   if (d.status === 'closed') tri(X(xi), Y(d.exit_price) - 2, 'down', '#e8eaef', `Sell ${fmtPx(d.exit_price)} on ${d.exit_date}`);
@@ -690,7 +712,8 @@ function openDealChart(d, block){
   const ch = dealChartSVG(d, block);
   const closed = d.status === 'closed';
   const [lab] = EXIT_STYLE[d.exit_reason] || [closed ? d.exit_reason : 'Open'];
-  const nAdd = (block.addons && block.addons.deals || []).filter(x => x.universe === d.universe && x.stock === d.stock && x.parent_entry_date === d.entry_date).length;
+  const nAdd = (block.addons && block.addons.deals || []).filter(x => x.universe === d.universe && x.stock === d.stock && (x.deal_entry_date || x.parent_entry_date) === d.entry_date).length;
+  const L2 = (d.legs && d.legs.length > 1) ? d.legs : null;
   const facts = [
     ['Signal', d.signal], ['Bought', `${d.entry_date} @ ${fmtPx(d.entry_price)}`],
     closed ? ['Sold', `${d.exit_date} @ ${fmtPx(d.exit_price)}`] : ['Marked', `${d.mark_date} @ ${fmtPx(d.mark_price)}`],
@@ -698,6 +721,9 @@ function openDealChart(d, block){
     ['Held', `${d.hold_days} d`], [closed ? 'Return (net)' : 'Unrealized', fmtPct(d.return_pct)],
     ['Trail width', d.trail_pct != null ? d.trail_pct.toFixed(1) + '%' : '—'],
   ];
+  if (L2) facts.splice(2, 0, ['Sold', `${L2[0].exit_date} @ ${fmtPx(L2[0].exit_price)} (${(EXIT_STYLE[L2[0].exit_reason]||[L2[0].exit_reason])[0]}, ${fmtPct(L2[0].ret_pct)})`],
+                          ['Re-bought', `${L2[1].entry_date} @ ${fmtPx(L2[1].entry_price)}`]);
+  if (d.reentry_watch) facts.push(['Re-entry watch', 'sold at a loss; re-buys on a close above the sale price within 10 trading days']);
   if (nAdd) facts.push(['Add-ons', String(nAdd)]);
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
@@ -707,10 +733,10 @@ function openDealChart(d, block){
     <div class="modal-facts">${facts.map(([k, v]) => `<span>${k} <b class="${k.startsWith('Return') || k === 'Unrealized' ? pctClass(d.return_pct) : ''}">${esc(v)}</b></span>`).join('')}</div>
     ${ch ? `<div class="chartbox">${ch.svg}<div class="tip"></div></div>
       <div class="legend">
-        <span><i style="border-color:${C_BUY}; border-top-width:9px; width:9px"></i>Buy (fire-day close)</span>
+        <span><i style="border-color:${C_BUY}; border-top-width:9px; width:9px"></i>Buy (fire-day close)${L2 ? ' / re-buy' : ''}</span>
         <span><i style="border-color:#e8eaef; border-top-width:9px; width:9px"></i>Sell</span>
-        <span><i style="border-color:${C_STOP}"></i>Stop the close is checked against (−10% → +9% lock → trail)</span>
-        <span><i style="border-color:${C_ARM}; border-top-style:dashed"></i>+15% arms the lock and trail (on the day's high)</span>
+        <span><i style="border-color:${C_STOP}"></i>Stop the close is checked against (−${(DATA.realism||{}).hard_stop_pct ?? 10}% → +${(DATA.realism||{}).lock_pct ?? 9}% lock → trail)</span>
+        <span><i style="border-color:${C_ARM}; border-top-style:dashed"></i>+${(DATA.realism||{}).arm_pct ?? 15}% arms the lock and trail (on the day's high)</span>
         ${nAdd ? `<span><i style="border-color:${C_ADD}; border-top-width:9px; width:9px; border-radius:50%"></i>Add-on buy</span>` : ''}
         <span>Shaded = holding period</span>
       </div>`
@@ -733,9 +759,10 @@ function openDealChart(d, block){
     const P = ch.P, k = i - ch.ei;
     const chg = i > 0 ? (P.c[i] / P.c[i - 1] - 1) * 100 : null;
     const vsE = (P.c[i] / d.entry_price - 1) * 100;
+    const spk = (k >= 0 && k < ch.sp.length) ? ch.sp[k] : null;
     tip.innerHTML = `${P.d[i]}<br>O ${fmtPx(P.o[i])} H ${fmtPx(P.h[i])}<br>L ${fmtPx(P.l[i])} C ${fmtPx(P.c[i])}`
       + (chg !== null ? `<br>day ${fmtPct(chg, 1)}` : '')
-      + (k >= 0 && k < ch.sp.length ? `<br>vs buy ${fmtPct(vsE, 1)} · stop ${fmtPx(ch.sp[k])}` : '');
+      + (spk !== null ? `<br>vs first buy ${fmtPct(vsE, 1)} · stop ${fmtPx(spk)}` : (k >= 0 && k < ch.sp.length ? `<br>vs first buy ${fmtPct(vsE, 1)} · sold, watching for re-entry` : ''));
     tip.style.display = 'block';
     const bx = box.getBoundingClientRect();
     let left = ev.clientX - bx.left + 14; if (left + 190 > bx.width) left -= 210;
@@ -773,17 +800,23 @@ function applyView(view){
   state.view = view; state.page = 0;
   DATA = VIEWS[view];
   const r = DATA.realism || {};
+  const sigs = (r.entry_signals && r.entry_signals.length) ? r.entry_signals.slice()
+    : (r.combined_rebound === false && r.smallcap_rebound === false ? ['REV', 'MOM'] : ['REV', 'MOM', 'REBOUND']);
+  if (sigs.includes('MOM')) { sigs.splice(sigs.indexOf('MOM'), 1); sigs.unshift('MOM'); }
   const what = view === 'live'
     ? `Live since go-live on ${fmtDate(DATA.start_date)} — nothing before this date counts`
     : `Simulated as if this had gone live on ${fmtDate(DATA.start_date)} — same rules, same realistic fills, re-derived every run`;
   document.getElementById('asof').textContent =
     `${what}. Data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. `
-    + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every ${r.combined_rebound === false && r.smallcap_rebound === false ? 'REV/MOM' : 'REV/MOM/REBOUND'} fire taken`
-    + (r.max_open_positions ? ` while at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} is open (${r.max_open_positions} slots; extra fires skipped, MOM first)` : ' (no position cap)')
+    + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every ${sigs.join('/')} fire taken`
+    + (r.max_open_positions ? ` while at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} is open (${r.max_open_positions} slots; extra fires skipped, ${sigs[0]} first)` : ' (no position cap)')
+    + (r.reentry ? `; re-entry: ${r.reentry}` : '')
     + `, entered ${r.entry_mode === 'next_open' ? "at the next day's open" : "at the fire day's close"}, net of charges.`;
   document.getElementById('footStart').textContent = DATA.start_date;
   document.getElementById('footSize').textContent = DATA.trade_size.toLocaleString('en-IN');
-  const order = r.priority === 'mom_first' ? 'MOM > REV > REBOUND' : 'REV > MOM > REBOUND';
+  const order = r.priority === 'mom_first' ? sigs.join(' > ') : 'REV > MOM > REBOUND';
+  document.getElementById('footEntries').textContent = `Entries: ${sigs.join(' + ')} only, exactly Combined.py / Smallcap.py's live thresholds`
+    + (r.reentry ? ` · re-entry: ${r.reentry} (a re-bought deal counts as one deal, P&L = both legs)` : '');
   document.getElementById('footCap').textContent = r.max_open_positions
     ? `at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} open at once = ${r.max_open_positions} slots (fires beyond it skipped, ${order}, Combined first)`
     : 'no cap on open positions';
