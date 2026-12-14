@@ -16,64 +16,29 @@
   {
     "stock": "CCAVENUE",
     "signal": "REBOUND",
-    "fire_bar": 1322,
-    "fire_date": "11-12-2026",
-    "entry_close": 117.96
-  },
-  {
-    "stock": "GREAVESCOT",
-    "signal": "REBOUND",
-    "fire_bar": 1325,
-    "fire_date": "11-12-2026",
-    "entry_close": 336.9
-  },
-  {
-    "stock": "KITEX",
-    "signal": "REBOUND",
-    "fire_bar": 1325,
-    "fire_date": "11-12-2026",
-    "entry_close": 168.19
+    "fire_bar": 1323,
+    "fire_date": "14-12-2026",
+    "entry_close": 117.37
   },
   {
     "stock": "SKYGOLD",
     "signal": "REBOUND",
-    "fire_bar": 972,
-    "fire_date": "11-12-2026",
-    "entry_close": 879.3
-  },
-  {
-    "stock": "SHILPAMED",
-    "signal": "REBOUND",
-    "fire_bar": 1325,
-    "fire_date": "11-12-2026",
-    "entry_close": 898.0
-  },
-  {
-    "stock": "STLTECH",
-    "signal": "REBOUND",
-    "fire_bar": 1325,
-    "fire_date": "11-12-2026",
-    "entry_close": 592.0
-  },
-  {
-    "stock": "INOXGREEN",
-    "signal": "REBOUND",
-    "fire_bar": 1004,
-    "fire_date": "11-12-2026",
-    "entry_close": 110.86
-  },
-  {
-    "stock": "OPTIEMUS",
-    "signal": "REBOUND",
-    "fire_bar": 1324,
-    "fire_date": "11-12-2026",
-    "entry_close": 740.0
+    "fire_bar": 973,
+    "fire_date": "14-12-2026",
+    "entry_close": 885.75
   },
   {
     "stock": "STLTECH",
     "signal": "REV",
-    "fire_bar": 1325,
-    "fire_date": "11-12-2026",
-    "entry_close": 584.9
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 559.1
+  },
+  {
+    "stock": "STLTECH",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 559.1
   }
 ]
