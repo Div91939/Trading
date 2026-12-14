@@ -77,6 +77,7 @@ from scipy.signal import argrelextrema
 # Combined.py so the two scanners cannot drift apart. See grading.py for the
 # factor list, the walk-forward evidence and the refit instructions.
 import grading
+import live_rules as LR   # entries + exit rules shared with the dry run (dryrun/dryrun_update.py)
 
 warnings.filterwarnings("ignore")
 
@@ -777,7 +778,8 @@ SIGNAL_DESCRIPTIONS = {
         "  give +3.67pp over base in 5/5 windows.\n"
         "  Validated OOS: N=1617, avg +8.06%, median +3.79%, win 58.4%,\n"
         "  P(>=10%) 38.7% (base +3.07%).\n"
-        "  EXIT: 30-day hold, 25% hard stop (same as REV).\n"
+        "  EXIT: live_rules.py (same as the dry-run dashboard); each alert\n"
+        "  lists its stop, arm/lock, trail, add-on and re-entry levels.\n"
         "  NOTE: expect drawdown first -- historical mean worst-case inside\n"
         "  20 days for this setup is about -8%."
     ),
@@ -823,9 +825,8 @@ SIGNAL_DESCRIPTIONS = {
         "  89.4% target / 9.8% stop / 0.8% timeout, avg +4.04%, median\n"
         "  +3.66%, win 76.4%, avg hold 12.1 bars. These numbers do NOT apply\n"
         "  to the current 2-filter version.\n"
-        "  EXIT (manual — this scanner alerts entries only): next local high\n"
-        "  >= entry+5% (order=1: high[k] > both neighbours), sell at the CLOSE\n"
-        "  one bar after confirmation. 25% hard stop as backstop, 120-bar cap."
+        "  EXIT: live_rules.py (same as the dry-run dashboard); each alert\n"
+        "  lists its stop, arm/lock, trail, add-on and re-entry levels."
     ),
 }
 
@@ -1004,6 +1005,9 @@ def process_followups(pending, resolved, name, F, i, meta, sector):
             elif sig == "MOM":
                 still_holds = check_mom(F, i)
                 fire_kwargs = dict(mom_fires=[e["fire_bar"]])
+            elif sig == "SURGE":
+                still_holds = check_surge(F, i)
+                fire_kwargs = dict(surge_fires=[e["fire_bar"]])
             else:  # REBOUND
                 still_holds = check_rebound(F, i)[0]
                 fire_kwargs = dict(rebound_fires=[e["fire_bar"]])
@@ -1105,14 +1109,23 @@ def main():
         # stock BEFORE checking today's own signals ────────────────────────
         pending = process_followups(pending, resolved_followups, name, F, i, meta, cfg["sector"])
 
-        rev = check_rev(F, i)
-        mom = check_mom(F, i)
-        surge = check_surge(F, i)
+        # ── Same signals and gates as the dry-run book (live_rules.py):
+        # only ENTRY_SIGNALS are alerted, and only on a stock with enough
+        # history and no recent unadjusted-split artifact ───────────────────
+        live_ok, live_why = LR.live_eligible(F["high"], F["low"], F["close"], i)
+        if not live_ok:
+            print(f"── {name}: not alerted — {live_why}")
+        take = lambda sig: live_ok and sig in LR.ENTRY_SIGNALS
 
-        spred = check_spred(F, i)
-        a1    = check_a1(F, i)
-        a5    = check_a5(F, i)
+        rev = take("REV") and check_rev(F, i)
+        mom = take("MOM") and check_mom(F, i)
+        surge = take("SURGE") and check_surge(F, i)
+
+        spred = take("SPRED") and check_spred(F, i)
+        a1    = take("A1") and check_a1(F, i)
+        a5    = take("A5") and check_a5(F, i)
         rebound, rebound_p = check_rebound(F, i)
+        rebound = rebound and take("REBOUND")
 
         # ── A/B/C grading (REV always, REBOUND only if switched on) ───────
         # A C-grade fire is suppressed entirely when GRADE_DROP_C is set:
@@ -1169,6 +1182,9 @@ def main():
         if mom and not _already_pending("MOM"):
             pending.append(dict(stock=name, signal="MOM", fire_bar=i,
                                 fire_date=today_label, entry_close=float(F["close"][i])))
+        if surge and not _already_pending("SURGE"):
+            pending.append(dict(stock=name, signal="SURGE", fire_bar=i,
+                                fire_date=today_label, entry_close=float(F["close"][i])))
         if rebound and not _already_pending("REBOUND"):
             pending.append(dict(stock=name, signal="REBOUND", fire_bar=i,
                                 fire_date=today_label, entry_close=float(F["close"][i])))
@@ -1200,19 +1216,24 @@ def main():
             f"  1d change : {F['day_ret'][i]:+.2f}%",
             f"  5d change : {F['ret5'][i]:+.2f}%",
         ]
+        # concrete exit levels for this buy, from the shared live rules
+        lines += LR.exit_plan_lines(float(F["close"][i]), LR.atr_pct(F["high"], F["low"], F["close"])[i])
         for k in kinds:
             key = f"{name}_{k}"
             log[key] = today_label
         sections.append("\n".join(lines))
 
         if len(charts) < MAX_CHARTS:
-            hist_rev = [k for k in range(len(F["close"])) if check_rev(F, k)]
-            hist_mom = [k for k in range(len(F["close"])) if check_mom(F, k)]
-            hist_surge = [k for k in range(len(F["close"])) if check_surge(F, k)]
-            hist_spred = [k for k in range(len(F["close"])) if check_spred(F, k)]
-            hist_a1 = [k for k in range(len(F["close"])) if check_a1(F, k)]
-            hist_a5 = [k for k in range(len(F["close"])) if check_a5(F, k)]
-            hist_rebound = [k for k in range(len(F["close"])) if check_rebound(F, k)[0]]
+            # past fires marked on the chart: alerted signals only
+            _hist = lambda sig, fn: ([k for k in range(len(F["close"])) if fn(k)]
+                                     if sig in LR.ENTRY_SIGNALS else [])
+            hist_rev = _hist("REV", lambda k: check_rev(F, k))
+            hist_mom = _hist("MOM", lambda k: check_mom(F, k))
+            hist_surge = _hist("SURGE", lambda k: check_surge(F, k))
+            hist_spred = _hist("SPRED", lambda k: check_spred(F, k))
+            hist_a1 = _hist("A1", lambda k: check_a1(F, k))
+            hist_a5 = _hist("A5", lambda k: check_a5(F, k))
+            hist_rebound = _hist("REBOUND", lambda k: check_rebound(F, k)[0])
             try:
                 png = build_plot(F, meta["company"], meta["ticker"], meta["date"], kinds,
                                  rev_fires=hist_rev, mom_fires=hist_mom,
@@ -1252,9 +1273,11 @@ def main():
            f"{', '.join(graded_dropped[:15])}{' ...' if len(graded_dropped) > 15 else ''}"
            if graded_dropped else "  |  none suppressed") + "\n"
         f"Universe : {len(universe)} stocks\n"
+        f"Rules    : {LR.rules_summary()}\n"
+        f"Alerted  : {', '.join(LR.ENTRY_SIGNALS)} only (others still computed, not alerted; see live_rules.py)\n"
         f"REV fires: {len(rev_hits)}  ({', '.join(rev_hits) if rev_hits else '-'})\n"
         f"MOM      : {len(mom_hits)}  ({', '.join(mom_hits) if mom_hits else '-'})  "
-        f"[redefined — manual exit, see SIGNAL_DESCRIPTIONS]\n"
+        f"\n"
         f"SURGE    : {len(surge_hits)}  ({', '.join(surge_hits) if surge_hits else '-'})\n"
         f"SPRED    : {len(spred_hits)}  ({', '.join(spred_hits) if spred_hits else '-'})\n"
         f"A1       : {len(a1_hits)}  ({', '.join(a1_hits) if a1_hits else '-'})\n"

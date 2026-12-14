@@ -126,8 +126,9 @@ sys.path.insert(0, REPO)
 
 import Combined as C
 import Smallcap as S
+import live_rules as LR     # the live system's rules: shared with Combined.py / Smallcap.py
 
-TRADE_SIZE = 30000.0             # Rs per position (raised from 20k on 14 Dec 2026)
+TRADE_SIZE = LR.TRADE_SIZE             # Rs per position (raised from 20k on 14 Dec 2026)
 START_DATE = pd.Timestamp("2026-12-11")   # fixed go-live date -- do not change on re-runs
 # History views: ONE continuous book from HISTORY_START_DATE (the first date with
 # a full year of indicator warm-up) to the latest bar, shown whole ("All years")
@@ -156,21 +157,21 @@ ENTRY_MODE = "close"
 #   is skipped (counted on the dashboard), ranked by PRIORITY. None = no cap.
 # Capital budget (user's spec, Dec 2026): at most Rs 10 lakh in open positions
 # at any time, Rs 20k per trade -> 50 slots. Fires that don't fit are skipped.
-MAX_CAPITAL_RS = 1500000         # Rs 15L main book (14 Dec 2026): 50 slots at Rs 30k
+MAX_CAPITAL_RS = LR.MAX_CAPITAL_RS         # Rs 15L main book (14 Dec 2026): 50 slots at Rs 30k
 MAX_OPEN_POSITIONS = int(MAX_CAPITAL_RS // TRADE_SIZE)
 PRIORITY = "mom_first"           # MOM > SURGE > REV > REBOUND, then Combined first, then name
 #
 # ENTRY_SIGNALS (14 Dec 2026): which fires the book takes. When several fire on
 # the same bar the label is REV, else SURGE, else MOM. ("REV", "MOM") = the
 # pre-14-Dec book. REBOUND is governed by COMBINED_REBOUND / SMALLCAP_REBOUND.
-ENTRY_SIGNALS = ("MOM", "SURGE")
+ENTRY_SIGNALS = LR.ENTRY_SIGNALS
 #
 # RE-ENTRY WATCH (14 Dec 2026): see the module docstring.
-REENTRY_ENABLED = True
-REENTRY_AFTER = ("hard_stop_10pct", "backstop_20pct", "time_exit")   # losing exits
-REENTRY_DAYS = 10                # trading days watched after the sale
-REENTRY_ABOVE_PCT = 0.0          # re-buy on the first close > sale price * (1 + this %)
-REENTRY_MAX = 1                  # re-buys per deal
+REENTRY_ENABLED = LR.REENTRY_ENABLED
+REENTRY_AFTER = LR.REENTRY_AFTER   # losing exits
+REENTRY_DAYS = LR.REENTRY_DAYS                # trading days watched after the sale
+REENTRY_ABOVE_PCT = LR.REENTRY_ABOVE_PCT          # re-buy on the first close > sale price * (1 + this %)
+REENTRY_MAX = LR.REENTRY_MAX                  # re-buys per deal
 #
 # Fills -- stops are not magic:
 #   * a stop (hard or trailing) that the stock GAPS THROUGH fills at that
@@ -222,21 +223,21 @@ TRAIL_ATR_MULT = 1.5
 # backstop -30% (was -20%). The 3x ATR trail sold runners between day ~20 and
 # day 60; any lock from +6% to +9% scores the same within noise.
 EXIT_MODE = "ratchet"
-RATCHET_ARM_PCT = 15.0
-RATCHET_LOCK_PCT = 8.0
-RATCHET_TRAIL_ATR = 6.0
-RATCHET_TRAIL_MIN = 2.0
-RATCHET_ATR_FALLBACK = 4.0       # ATR% used if the entry day's ATR is missing
-RATCHET_MAX_DAYS = 45            # never reached +15%
-RATCHET_WINNER_DAYS = 60         # reached +15%
+RATCHET_ARM_PCT = LR.RATCHET_ARM_PCT
+RATCHET_LOCK_PCT = LR.RATCHET_LOCK_PCT
+RATCHET_TRAIL_ATR = LR.RATCHET_TRAIL_ATR
+RATCHET_TRAIL_MIN = LR.RATCHET_TRAIL_MIN
+RATCHET_ATR_FALLBACK = LR.RATCHET_ATR_FALLBACK       # ATR% used if the entry day's ATR is missing
+RATCHET_MAX_DAYS = LR.RATCHET_MAX_DAYS            # never reached +15%
+RATCHET_WINNER_DAYS = LR.RATCHET_WINNER_DAYS         # reached +15%
 # Winners are NOT sold at day 60 (Dec 2026, user's rule): a trade that has
 # reached +15% switches at day 60 to a trail RATCHET_LONG_TRAIL_PCT below its
 # highest close (checked on the close; the +9% lock still applies) and has no
 # time limit. None = old behaviour (sell at day 60). Research stage 9: main
 # book Rs 21.8L -> 23.0L, add-on book Rs 31.2L -> 38.0L (2022-07 -> 2026-12).
-RATCHET_LONG_TRAIL_PCT = 10.0
-HARD_STOP_PCT = 25.0             # checked on the close (was 10 before 14 Dec 2026)
-BACKSTOP_PCT = 30.0              # resting intraday order (was 20 before 14 Dec 2026)
+RATCHET_LONG_TRAIL_PCT = LR.RATCHET_LONG_TRAIL_PCT
+HARD_STOP_PCT = LR.HARD_STOP_PCT             # checked on the close (was 10 before 14 Dec 2026)
+BACKSTOP_PCT = LR.BACKSTOP_PCT              # resting intraday order (was 20 before 14 Dec 2026)
 #
 # ADD-ON BOOK (Dec 2026): adds to winners from a SEPARATE pot, outside the
 # main budget. Each time an open position first CLOSES at +20% above its
@@ -254,12 +255,12 @@ BACKSTOP_PCT = 30.0              # resting intraday order (was 20 before 14 Dec 
 # 93% of its profit from 10 parent trades (an add-on outside them averaged
 # +1.7%); the capped ladder averages +6.7% outside them, positive every year.
 # Add-ons are counted per LEG (a re-buy leg ladders from its own entry price).
-ADDON_ENABLED = True
-ADDON_START_PCT = 15.0
-ADDON_STEP_PCT = 5.0
-ADDON_MAX_RUNGS = 4              # None = unlimited (pre-14-Dec behaviour)
-ADDON_SIZE = 20000.0
-ADDON_POT_RS = 1500000           # Rs 15L add-on pot (75 add-ons of Rs 20k)
+ADDON_ENABLED = LR.ADDON_ENABLED
+ADDON_START_PCT = LR.ADDON_START_PCT
+ADDON_STEP_PCT = LR.ADDON_STEP_PCT
+ADDON_MAX_RUNGS = LR.ADDON_MAX_RUNGS              # None = unlimited (pre-14-Dec behaviour)
+ADDON_SIZE = LR.ADDON_SIZE
+ADDON_POT_RS = LR.ADDON_POT_RS           # Rs 15L add-on pot (75 add-ons of Rs 20k)
 ADDON_SKIP_LOCKED_UP = True
 #
 # Combined REBOUND is OFF, matching production (Combined.py REBOUND_ENABLED =
@@ -281,9 +282,9 @@ SMALLCAP_REBOUND = False
 # and they are dropped from the buy-and-hold basket of any view the artifact
 # falls inside. Detected = a one-day close move beyond these limits on a bar
 # that is NOT circuit-locked (real locked crashes like INDOTHAI are kept).
-SPLIT_QUARANTINE = True
-SPLIT_DROP, SPLIT_JUMP = 0.60, 1.80
-SPLIT_AFTER_BARS = 252
+SPLIT_QUARANTINE = LR.SPLIT_QUARANTINE
+SPLIT_DROP, SPLIT_JUMP = LR.SPLIT_DROP, LR.SPLIT_JUMP
+SPLIT_AFTER_BARS = LR.SPLIT_AFTER_BARS
 ARTIFACTS = []          # filled by collect_*(): dicts for the dashboard
 
 EXIT_LABEL = {              # 3-bucket summary kept for older dashboards/research
@@ -513,7 +514,7 @@ def collect_combined():
         if not os.path.exists(path):
             continue
         df = _load_csv(path)
-        if len(df) < 280:
+        if len(df) < LR.MIN_HISTORY_BARS:
             continue
         stock_series[name] = (df["Date"].values, df["Close"].values.astype(float))
         ind = C.compute_indicators(df)
@@ -555,7 +556,7 @@ def collect_smallcap():
             continue
         df = _load_csv(path)
         ok, _reason = S.data_quality_ok(df)
-        if not ok or len(df) < 280:
+        if not ok or len(df) < LR.MIN_HISTORY_BARS:
             continue
         stock_series[name] = (df["Date"].values, df["Close"].values.astype(float))
         F = S.compute_indicators(df)

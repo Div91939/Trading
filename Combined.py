@@ -65,6 +65,7 @@ from email.mime.image import MIMEImage
 # Smallcap.py so the two scanners cannot drift apart. See grading.py for the
 # factor list, the walk-forward evidence and the refit instructions.
 import grading
+import live_rules as LR   # entries + exit rules shared with the dry run (dryrun/dryrun_update.py)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONFIG
@@ -794,9 +795,8 @@ SIGNAL_DESCRIPTIONS = {
         "  Backtest (4-filter set): n=632/4yr, 89.4% target / 9.8% stop /\n"
         "  0.8% timeout, avg +4.04%, median +3.66%, win 76.4%, avg hold\n"
         "  12.1 bars.\n"
-        "  EXIT (manual — this scanner alerts entries only): next local high\n"
-        "  >= entry+5% (order=1: high[k] > both neighbours), sell at the CLOSE\n"
-        "  one bar after confirmation. 25% hard stop as backstop, 120-bar cap."
+        "  EXIT: live_rules.py (same as the dry-run dashboard); each alert\n"
+        "  lists its stop, arm/lock, trail, add-on and re-entry levels."
     ),
     "SURGE": (
         "SURGE ENTRY (sharp thrust near the 52-week high)\n"
@@ -804,7 +804,8 @@ SIGNAL_DESCRIPTIONS = {
         "  of the 52-week high. Same rule as Smallcap.py's SURGE, with\n"
         "  thresholds re-tuned for this universe (October 2026 research).\n"
         "  Runs on every stock regardless of its Signals config.\n"
-        "  EXIT: 30-day hold, 25% hard stop (same as REV)."
+        "  EXIT: live_rules.py (same as the dry-run dashboard); each alert\n"
+        "  lists its stop, arm/lock, trail, add-on and re-entry levels."
     ),
     "REBOUND": (
         "REBOUND (fitted logistic score) -- GATED OFF BY DEFAULT\n"
@@ -1138,6 +1139,13 @@ def main():
         # ── Regime (informational only — neither REV nor MOM gate on it) ──
         regime = get_regime(ind, i)
 
+        # ── Same signals and gates as the dry-run book (live_rules.py):
+        # only ENTRY_SIGNALS are alerted, and only on a stock with enough
+        # history and no recent unadjusted-split artifact ───────────────────
+        live_ok, live_why = LR.live_eligible(ind["high"], ind["low"], ind["close"], i)
+        if not live_ok:
+            print(f"  Not alerted: {live_why}")
+
         # ── Day-1 follow-up: resolve anything that fired yesterday for this
         # stock BEFORE checking today's own signals ────────────────────────
         pending = process_followups(pending, resolved_followups, stock_name, cfg, ind, i, meta, regime)
@@ -1149,8 +1157,9 @@ def main():
         rev_w_ret = None
         rev_grade = rev_score = None
         if signals_to_run in ("REV", "BOTH"):
-            rev_fired = check_rev(ind, i, cfg)
             rev_w_ret = rev_window_return(ind, i, cfg["RevWindow"])
+        if signals_to_run in ("REV", "BOTH") and live_ok and "REV" in LR.ENTRY_SIGNALS:
+            rev_fired = check_rev(ind, i, cfg)
             # ── A/B/C grading; C fires are suppressed when GRADE_DROP_C is
             # set. Walk-forward on this universe: top third beat bottom third
             # in 2 of 3 years (+5.66pp), on only ~420 trades — weaker evidence
@@ -1171,12 +1180,12 @@ def main():
 
         # ── MOM — no cooloff; fires on every bar the condition is true ─────
         mom_fired = False
-        if signals_to_run in ("MOM", "BOTH"):
+        if signals_to_run in ("MOM", "BOTH") and live_ok and "MOM" in LR.ENTRY_SIGNALS:
             mom_fired = check_mom(ind, i, cfg)
 
         # ── SURGE — runs on every stock regardless of the Signals config;
         # no cooloff, fires on every bar the condition is true ─────────────
-        surge_fired = check_surge(ind, i, cfg)
+        surge_fired = live_ok and "SURGE" in LR.ENTRY_SIGNALS and check_surge(ind, i, cfg)
 
         # ── REBOUND — runs on every stock regardless of the Signals config
         # (it is independent of REV/MOM). Returns (False, nan) unconditionally
@@ -1184,6 +1193,7 @@ def main():
         # is flipped. No cooloff — fires on every bar the score clears the
         # threshold. ─────────────────────────────────────────────────────
         rebound_fired, rebound_p = check_rebound(ind, i)
+        rebound_fired = rebound_fired and live_ok and "REBOUND" in LR.ENTRY_SIGNALS
         rebound_grade = rebound_score = None
         if rebound_fired:
             rb_hist_mask = np.array([check_rebound(ind, k)[0]
@@ -1257,6 +1267,9 @@ def main():
             f"  1d change : {ind['ret1'][i]:+.2f}%",
             f"  5d change : {ret5_pct:+.2f}%",
         ]
+        # concrete exit levels for this buy, from the shared live rules
+        lines += LR.exit_plan_lines(float(ind["close"][i]),
+                                    LR.atr_pct(ind["high"], ind["low"], ind["close"])[i])
         for sig_name in kinds:
             log_key = f"{stock_name}_{sig_name}"
             log[log_key] = today_label
@@ -1266,7 +1279,7 @@ def main():
         # ── Build chart (with past triggers marked in the window) ─────────
         signals_cfg = cfg["Signals"]
         hist_rev, hist_mom = [], []
-        if signals_cfg in ("REV", "BOTH"):
+        if signals_cfg in ("REV", "BOTH") and "REV" in LR.ENTRY_SIGNALS:
             hist_rev = [k for k in range(len(ind["close"])) if check_rev(ind, k, cfg)]
         if signals_cfg in ("MOM", "BOTH"):
             hist_mom = [k for k in range(len(ind["close"])) if check_mom(ind, k, cfg)]
@@ -1308,9 +1321,7 @@ def main():
         f"drop-C {'ON' if grading.GRADE_DROP_C else 'off'}"
         + (f"  |  suppressed {len(graded_dropped)} C-grade fire(s): {', '.join(graded_dropped)}"
            if graded_dropped else "  |  none suppressed") + "\n"
-        f"Strategy: REV (mean reversion) + MOM (2-day momentum streak, manual exit)"
-        f" + SURGE (sharp thrust near 52w high)\n"
-        f"REV/SURGE hold: 30 days, 25% stop. MOM exit: see SIGNAL_DESCRIPTIONS.\n"
+        f"Rules: {LR.rules_summary()}\n"
         f"Stocks scanned: {len(STOCKS)}\n"
         + (f"REBOUND: gated OFF on this universe (see constants block) -- "
            f"validated and live on Smallcap.py instead\n" if not REBOUND_ENABLED
