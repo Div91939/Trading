@@ -33,7 +33,7 @@
   .tab.active{color:var(--accent); border-bottom-color:var(--accent);}
 
   .subtabs{display:flex; gap:4px; margin-bottom:16px;}
-  .viewtoggle{display:inline-flex; background:var(--panel2); border:1px solid var(--border); border-radius:9px;
+  .viewtoggle{display:inline-flex; flex-wrap:wrap; background:var(--panel2); border:1px solid var(--border); border-radius:9px;
               padding:3px; gap:3px; margin:0 0 16px;}
   .viewtoggle button{background:transparent; border:0; color:var(--text-dim); font:inherit; font-size:13px;
               font-weight:600; padding:7px 14px; border-radius:7px; cursor:pointer;}
@@ -132,10 +132,7 @@
 <body>
 <div class="wrap">
   <h1>Signal dry run</h1>
-  <div class="viewtoggle" role="group" aria-label="Start date" id="viewToggle">
-    <button type="button" data-view="live" class="active" aria-pressed="true">Since go-live <span id="liveStartLbl"></span></button>
-    <button type="button" data-view="ytd" aria-pressed="false">As if live since <span id="ytdStartLbl"></span></button>
-  </div>
+  <div class="viewtoggle" role="group" aria-label="Period" id="viewToggle"></div>
   <p class="sub" id="asof">Loading…</p>
 
   <div class="tabs" role="tablist" id="uniTabs">
@@ -152,7 +149,7 @@
   <div id="content"></div>
 
   <footer>
-    Tracking from <span id="footStart"></span> (fresh start — nothing before this date counts) ·
+    Period <span id="footStart"></span> (deals entered in the period; each followed to its real exit) ·
     <span id="footEntries"></span> ·
     <span id="footReb"></span> ·
     Entered the same day a signal fires, at that day's own close (live plan: scan ~15:15 IST, order before 15:30) · Rs <span id="footSize"></span>/trade, no sizing, one open position per stock at a time ·
@@ -203,12 +200,26 @@ function statusBadge(deal){
   return `<span class="status-badge ${cls}">${label}</span>`;
 }
 
+// Capital cards: what is in use, what sits unused, what was bought and how
+// much of that was recycled sale money (bought minus the peak ever in use).
+function capitalCards(c, what, nBuys){
+  if (!c) return [];
+  const endTxt = DATA.is_current === false ? 'at ' + fmtDate(DATA.end_date) : 'now';
+  return [
+    [`In use ${endTxt}`, fmtRs(c.in_use_now_rs), '', `unused ${fmtRs(c.unused_now_rs)} of the ${fmtRs(c.cap_rs)} ${what}`],
+    ['Avg in use / unused', `${fmtRs(c.avg_in_use_rs)} / ${fmtRs(c.avg_unused_rs)}`, '',
+      `${c.avg_utilisation_pct}% used on average · peak ${fmtRs(c.peak_in_use_rs)} · less than one position's room left on ${c.pct_days_full}% of days`],
+    ['Total bought', fmtRs(c.bought_rs), '',
+      `${nBuys != null ? nBuys + ' buys · ' : ''}${fmtRs(c.recycled_rs)} of it recycled sale money` + (c.turnover ? ` · each average rupee used ${c.turnover}×` : '')],
+  ];
+}
+
 function renderTopCards(block){
   const s = block.summary;
   const cards = [
+    ['Closed deals', String(s.n_closed_deals ?? s.trades_closed), '', s.trades_closed ? `${s.n_rebought ?? 0} of them re-bought once` : ''],
     ['Open deals', s.trades_open + (s.trades_open ? ` (${esc(s.open_stock_names.slice(0,3).join(', '))}${s.open_stock_names.length>3?' +'+(s.open_stock_names.length-3):''})` : ''), ''],
-    ['Capital deployed now', fmtRs(s.capital_deployed_now_rs), ''],
-    ['Capital deployed all-time', fmtRs(s.capital_deployed_all_time_rs), 'recycled across ' + (s.n_legs ?? (s.trades_closed+s.trades_open)) + ' buys (incl. re-buys)'],
+    ...capitalCards(s.capital, state.uni === 'total' ? 'budget' : 'shared budget', s.n_legs),
     ['Realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
     ['Unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
     ['Total P&L', fmtRs(s.total_pnl_rs), pctClass(s.total_pnl_rs)],
@@ -543,7 +554,7 @@ function renderAddons(block){
   const isTotal = s.skipped_pot_full !== null && s.skipped_pot_full !== undefined;
   const cards = [
     ['Add-ons closed / open', `${s.closed} / ${s.open}`, ''],
-    ['In add-ons now', fmtRs(s.in_use_now_rs), '', isTotal ? `of a ${fmtRs(s.pot_rs)} pot (shared by both universes)` : 'this universe\'s share of the shared pot'],
+    ...capitalCards(s.capital, isTotal ? 'add-on pot' : 'shared add-on pot', s.capital ? Math.round(s.capital.bought_rs / (DATA.addon_size || 20000)) : null),
     ['Add-on realized P&L', fmtRs(s.realized_pnl_rs), pctClass(s.realized_pnl_rs)],
     ['Add-on unrealized P&L', fmtRs(s.unrealized_pnl_rs), pctClass(s.unrealized_pnl_rs)],
     ['Avg / median per add-on', fmtPct(s.avg_return_pct)+' / '+fmtPct(s.median_return_pct), pctClass(s.avg_return_pct)],
@@ -614,10 +625,19 @@ function render(){
 // sell (or the latest bar for an open trade). Shows the buy, the sell, the
 // stop level each close was judged against, the +15% arm line and add-ons.
 const PRICES = window.DRYRUN_PRICES || {};
+function priceSeries(key){
+  const P = PRICES[key];
+  if (P && !P.d && P.d0){                                    // compact form: first date + day gaps
+    const out = [P.d0]; let t = Date.parse(P.d0 + 'T00:00:00Z');
+    for (const g of P.dd){ t += g * 86400000; out.push(new Date(t).toISOString().slice(0, 10)); }
+    P.d = out;
+  }
+  return P;
+}
 const C_UP = '#34d399', C_DN = '#f87171', C_STOP = '#fbbf24', C_ARM = '#a78bfa', C_BUY = '#5b8def', C_ADD = '#22d3ee';
 
 function dealChartSVG(d, block){
-  const P = PRICES[d.universe + ':' + d.stock];
+  const P = priceSeries(d.universe + ':' + d.stock);
   if (!P) return null;
   const ei = P.d.indexOf(d.entry_date);
   const endDate = d.status === 'closed' ? d.exit_date : d.mark_date;
@@ -803,16 +823,16 @@ function applyView(view){
   const sigs = (r.entry_signals && r.entry_signals.length) ? r.entry_signals.slice()
     : (r.combined_rebound === false && r.smallcap_rebound === false ? ['REV', 'MOM'] : ['REV', 'MOM', 'REBOUND']);
   if (sigs.includes('MOM')) { sigs.splice(sigs.indexOf('MOM'), 1); sigs.unshift('MOM'); }
-  const what = view === 'live'
+  const what = DATA.view_desc ? DATA.view_desc.replace(/ -- /g, ' — ') : (view === 'live'
     ? `Live since go-live on ${fmtDate(DATA.start_date)} — nothing before this date counts`
-    : `Simulated as if this had gone live on ${fmtDate(DATA.start_date)} — same rules, same realistic fills, re-derived every run`;
+    : `Simulated as if this had gone live on ${fmtDate(DATA.start_date)} — same rules, same realistic fills, re-derived every run`);
   document.getElementById('asof').textContent =
     `${what}. Data current to ${DATA.data_as_of}, generated ${DATA.generated_at}. `
     + `Rs ${DATA.trade_size.toLocaleString('en-IN')}/trade, every ${sigs.join('/')} fire taken`
     + (r.max_open_positions ? ` while at most ${fmtRs(r.max_capital_rs || r.max_open_positions * DATA.trade_size)} is open (${r.max_open_positions} slots; extra fires skipped, ${sigs[0]} first)` : ' (no position cap)')
     + (r.reentry ? `; re-entry: ${r.reentry}` : '')
     + `, entered ${r.entry_mode === 'next_open' ? "at the next day's open" : "at the fire day's close"}, net of charges.`;
-  document.getElementById('footStart').textContent = DATA.start_date;
+  document.getElementById('footStart').textContent = DATA.start_date + (DATA.end_date && DATA.is_current === false ? ' to ' + DATA.end_date : '');
   document.getElementById('footSize').textContent = DATA.trade_size.toLocaleString('en-IN');
   const order = r.priority === 'mom_first' ? sigs.join(' > ') : 'REV > MOM > REBOUND';
   document.getElementById('footEntries').textContent = `Entries: ${sigs.join(' + ')} only, exactly Combined.py / Smallcap.py's live thresholds`
@@ -845,10 +865,17 @@ try {
   if (typeof window.DRYRUN_VIEWS !== 'undefined') VIEWS = window.DRYRUN_VIEWS;
   else if (typeof window.DRYRUN_DATA !== 'undefined') VIEWS = { live: window.DRYRUN_DATA };   // old single-view file
   else throw new Error('no data');
-  document.getElementById('liveStartLbl').textContent = '(' + fmtDate(VIEWS.live.start_date) + ')';
-  if (VIEWS.ytd) document.getElementById('ytdStartLbl').textContent = fmtDate(VIEWS.ytd.start_date);
-  else document.querySelector('#viewToggle [data-view="ytd"]').style.display = 'none';
-  document.querySelectorAll('#viewToggle button').forEach(b =>
+  // deals / add-ons are stored once (DRYRUN_DEALS); each tab lists their keys
+  const STORE = window.DRYRUN_DEALS || {};
+  for (const v of Object.values(VIEWS)) for (const u of ['combined', 'smallcap', 'total']) {
+    const blk = v[u]; if (!blk) continue;
+    if (blk.deal_keys) blk.deals = blk.deal_keys.map(k => STORE[k]).filter(Boolean);
+    if (blk.addons && blk.addons.deal_keys) blk.addons.deals = blk.addons.deal_keys.map(k => STORE[k]).filter(Boolean);
+  }
+  const tog = document.getElementById('viewToggle');
+  tog.innerHTML = Object.entries(VIEWS).map(([k, v]) =>
+    `<button type="button" data-view="${k}" aria-pressed="false">${esc(v.view_label || (k === 'live' ? 'Since go-live (' + fmtDate(v.start_date) + ')' : 'As if live since ' + fmtDate(v.start_date)))}</button>`).join('');
+  tog.querySelectorAll('button').forEach(b =>
     b.addEventListener('click', () => applyView(b.getAttribute('data-view'))));
   wireTabs();
   applyView('live');

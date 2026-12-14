@@ -31,8 +31,10 @@ the goal is net profit per deal, not volume. Settings below:
     a new deal instead.
   * ADD-ONS: rungs at +15/+20/+25/+30% above the leg's entry (max 4), sold
     with the leg, Rs 15L pot.
-  Rs 10L book, Jul 2022 -> Dec 2026: ~132 deals/yr, avg +19% per deal, win
-  76%, ~30 of 50 slots in use on average.
+  Rs 10L book (50 x Rs 20k), Jul 2022 -> Dec 2026: ~132 deals/yr, avg +19%
+  per deal, win 76%, ~30 of 50 slots in use on average. Since 14 Dec the
+  book is Rs 15L at Rs 30k a position: the same 50 slots, so the same deals,
+  1.5x the rupees.
   Older settings are kept as switches so earlier research still reproduces
   (ENTRY_SIGNALS = ("REV", "MOM"), HARD_STOP_PCT = 10, BACKSTOP_PCT = 20,
   RATCHET_LOCK_PCT = 9, RATCHET_TRAIL_ATR = 3, REENTRY_ENABLED = False,
@@ -125,11 +127,14 @@ sys.path.insert(0, REPO)
 import Combined as C
 import Smallcap as S
 
-TRADE_SIZE = 20000.0
+TRADE_SIZE = 30000.0             # Rs per position (raised from 20k on 14 Dec 2026)
 START_DATE = pd.Timestamp("2026-12-11")   # fixed go-live date -- do not change on re-runs
-# Second dashboard view: the same realistic book as if it had gone live on
-# 1 Jan 2026 (a backtest from that date, re-derived every run like the main one).
-YTD_START_DATE = pd.Timestamp("2026-01-01")
+# History views: ONE continuous book from HISTORY_START_DATE (the first date with
+# a full year of indicator warm-up) to the latest bar, shown whole ("All years")
+# and sliced into one tab per calendar year (deals by their entry date).
+# Re-derived every run like the go-live book.
+HISTORY_START_DATE = pd.Timestamp("2022-07-01")
+YTD_START_DATE = pd.Timestamp("2026-01-01")      # kept for older research scripts
 OUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard_data.js")
 
 # ── Live-realism settings (Dec 2026, "step 1" of going live) ───────────────
@@ -151,7 +156,7 @@ ENTRY_MODE = "close"
 #   is skipped (counted on the dashboard), ranked by PRIORITY. None = no cap.
 # Capital budget (user's spec, Dec 2026): at most Rs 10 lakh in open positions
 # at any time, Rs 20k per trade -> 50 slots. Fires that don't fit are skipped.
-MAX_CAPITAL_RS = 1000000
+MAX_CAPITAL_RS = 1500000         # Rs 15L main book (14 Dec 2026): 50 slots at Rs 30k
 MAX_OPEN_POSITIONS = int(MAX_CAPITAL_RS // TRADE_SIZE)
 PRIORITY = "mom_first"           # MOM > SURGE > REV > REBOUND, then Combined first, then name
 #
@@ -254,7 +259,7 @@ ADDON_START_PCT = 15.0
 ADDON_STEP_PCT = 5.0
 ADDON_MAX_RUNGS = 4              # None = unlimited (pre-14-Dec behaviour)
 ADDON_SIZE = 20000.0
-ADDON_POT_RS = 1500000
+ADDON_POT_RS = 1500000           # Rs 15L add-on pot (75 add-ons of Rs 20k)
 ADDON_SKIP_LOCKED_UP = True
 #
 # Combined REBOUND is OFF, matching production (Combined.py REBOUND_ENABLED =
@@ -848,6 +853,15 @@ def attach_chart_info(stocks, closed, openp):
         t["stop_path"] = sp
 
 
+def _sig4(x):
+    """4 significant figures (finer than a chart pixel), as int when whole."""
+    x = float(x)
+    if not np.isfinite(x) or x == 0:
+        return 0
+    v = float(f"{x:.4g}")
+    return int(v) if v == int(v) else v
+
+
 def chart_prices(stocks, views, pad_bars=25):
     """OHLC for every stock with a deal in any view, from pad_bars before its
     first entry to the latest bar: {"universe:NAME": {d, o, h, l, c}}."""
@@ -862,8 +876,11 @@ def chart_prices(stocks, views, pad_bars=25):
         if k not in first:
             continue
         a = max(0, int(np.searchsorted(s["dates"], np.datetime64(pd.Timestamp(first[k])))) - pad_bars)
-        r = lambda arr: [round(float(x), 2) for x in arr[a:]]
-        out[f"{k[0]}:{k[1]}"] = dict(d=[_dt(x) for x in s["dates"][a:]],
+        r = lambda arr: [_sig4(x) for x in arr[a:]]
+        ds = pd.DatetimeIndex(s["dates"][a:])
+        # compact: first date + day gaps (the dashboard rebuilds the date list)
+        out[f"{k[0]}:{k[1]}"] = dict(d0=ds[0].strftime("%Y-%m-%d"),
+                                     dd=[int(x) for x in np.diff(ds.values).astype("timedelta64[D]").astype(int)],
                                      o=r(s["o"]), h=r(s["h"]), l=r(s["l"]), c=r(s["c"]))
     return out
 
@@ -879,7 +896,8 @@ def run_all(start_date=None, **kw):
 
 def run_addons(stocks, closed, openp):
     """Add-on book for one main book's positions (see ADD-ON BOOK settings).
-    Returns (closed_addons, open_addons, n_skipped_pot_full)."""
+    Returns (closed_addons, open_addons, skipped) -- skipped = list of the
+    add-ons not bought because the pot was full (buy_date, universe, stock)."""
     if not ADDON_ENABLED:
         return [], [], 0
     by_key = {(s["universe"], s["name"]): s for s in stocks}
@@ -905,11 +923,11 @@ def run_addons(stocks, closed, openp):
     events.sort(key=lambda x: (x[0], x[1], x[2]))
     deal_entry_of = {(d["stock"], d.get("deal_id")): d["entry_date"] for d in closed + openp}
     slots = int(ADDON_POT_RS // ADDON_SIZE)
-    active, a_closed, a_open, skipped = [], [], [], 0
+    active, a_closed, a_open, skipped = [], [], [], []
     for buy_date, level, _name, buy_px, pos, is_open, s in events:
         active = [x for x in active if x is None or x > buy_date]
         if len(active) >= slots:
-            skipped += 1
+            skipped.append(dict(buy_date=buy_date, universe=pos["universe"], stock=pos["stock"]))
             continue
         deal_entry = deal_entry_of.get((pos["stock"], pos.get("deal_id")), pos["entry_date"])
         base = dict(universe=pos["universe"], stock=pos["stock"], signal=pos["signal"],
@@ -1119,6 +1137,7 @@ def baseline_basket(stock_series, start_date, end_date):
     for name, (dates, closes) in stock_series.items():
         s = pd.Series(closes, index=pd.DatetimeIndex(dates))
         s = s[~s.index.duplicated(keep="last")].sort_index()
+        s = s[s.index <= pd.Timestamp(end_date)]
         if s.empty:
             continue
         on_or_after = s[s.index >= start_date]
@@ -1236,11 +1255,59 @@ def build_summary(closed, openp, start_date, end_date, pending=(), skipped=()):
     )
 
 
-def build_block(closed, openp, stock_series, start_date, end_date, pending=(), skipped=(), addons=None):
+def capital_stats(positions, start_date, end_date, cap_rs, size_rs, entry_key="entry_date"):
+    """Day-by-day (calendar) use of a capital pot over [start_date, end_date]:
+    positions are dicts with an entry date (entry_key) and exit_date (None or
+    missing = still open). A position holds size_rs from its entry day until
+    the day before its exit. Returns Rs figures:
+      in_use_now / unused_now   at end_date
+      avg_in_use / avg_unused   time-weighted over the window
+      peak_in_use, pct_days_full (days with less than one position's room left)
+      bought   = every buy made in the window (re-buys and add-ons count)
+      recycled = bought - peak_in_use: buys paid for with money freed by
+                 earlier sales (never more than bought)
+      turnover = bought / avg_in_use (times each average rupee was reused)"""
+    start, end = pd.Timestamp(start_date).normalize(), pd.Timestamp(end_date).normalize()
+    days = pd.date_range(start, end, freq="D")
+    if len(days) == 0:
+        return None
+    delta = np.zeros(len(days) + 1)
+    bought = 0.0
+    for p in positions:
+        e = pd.Timestamp(p[entry_key]).normalize()
+        x = p.get("exit_date")
+        x = pd.Timestamp(x).normalize() if x is not None and not pd.isna(x) else None
+        if start <= e <= end:
+            bought += size_rs
+        if (x is not None and x <= start) or e > end:
+            continue
+        i0 = max(0, int(days.searchsorted(e)))
+        i1 = len(days) if x is None else int(days.searchsorted(x))
+        if i1 > i0:
+            delta[i0] += size_rs
+            delta[i1] -= size_rs
+    use = np.cumsum(delta[:-1])
+    avg, peak = float(use.mean()), float(use.max())
+    return dict(cap_rs=cap_rs, in_use_now_rs=round(float(use[-1]), 0), unused_now_rs=round(cap_rs - float(use[-1]), 0),
+                avg_in_use_rs=round(avg, 0), avg_unused_rs=round(cap_rs - avg, 0),
+                avg_utilisation_pct=round(avg / cap_rs * 100, 1) if cap_rs else None,
+                peak_in_use_rs=round(peak, 0), pct_days_full=round(float((use > cap_rs - size_rs).mean() * 100), 1),
+                bought_rs=round(bought, 0), recycled_rs=round(max(0.0, bought - peak), 0),
+                turnover=round(bought / avg, 2) if avg > 0 else None, days=len(days))
+
+
+def build_block(closed, openp, stock_series, start_date, end_date, pending=(), skipped=(), addons=None,
+                book_legs=None, addon_positions=None):
     summ = build_summary(closed, openp, start_date, end_date, pending, skipped)
-    a_closed, a_open, a_skipped = addons if addons is not None else ([], [], 0)
+    a_closed, a_open, a_skipped = addons if addons is not None else ([], [], None)
+    legs = book_legs if book_legs is not None else all_legs(list(closed), list(openp))
+    summ["capital"] = capital_stats(legs, start_date, end_date, MAX_CAPITAL_RS, TRADE_SIZE)
+    summ["n_closed_deals"] = len(closed)
+    ab = addon_block(a_closed, a_open, a_skipped, summ["realized_pnl_rs"], summ["unrealized_pnl_rs"])
+    apos = addon_positions if addon_positions is not None else list(a_closed) + list(a_open)
+    ab["summary"]["capital"] = capital_stats(apos, start_date, end_date, ADDON_POT_RS, ADDON_SIZE, entry_key="buy_date")
     return dict(
-        addons=addon_block(a_closed, a_open, a_skipped, summ["realized_pnl_rs"], summ["unrealized_pnl_rs"]),
+        addons=ab,
         summary=summ,
         deals=deal_records(closed, openp),
         equity_curve=equity_curve(closed),
@@ -1321,38 +1388,69 @@ def benchmark_summary(closed):
     return out
 
 
-def build_view(stocks, c_series, s_series, start_date):
-    """Everything the dashboard shows, for a book that started on start_date."""
+def run_full(stocks, start_date):
+    """Run one book from start_date to the latest bar, with everything the
+    dashboard needs attached (benchmarks, chart info, add-on book)."""
     closed, openp, pending, skipped = run_book(stocks, start_date=start_date)
     add_benchmarks(closed, stocks, start_date)
     attach_chart_info(stocks, closed, openp)
     a_closed, a_open, a_skipped = run_addons(stocks, closed, openp)   # one shared pot across universes
-    pick = lambda rows, u: [r for r in rows if r["universe"] == u]
-    c_closed, c_open, s_closed, s_open = (pick(closed, "combined"), pick(openp, "combined"),
-                                          pick(closed, "smallcap"), pick(openp, "smallcap"))
+    return dict(start=pd.Timestamp(start_date), closed=closed, openp=openp, pending=pending, skipped=skipped,
+                a_closed=a_closed, a_open=a_open, a_skipped=a_skipped, legs=all_legs(closed, openp))
 
-    all_dates = []
-    for series in (c_series, s_series):
-        for _name, (dates, _closes) in series.items():
-            if len(dates):
-                all_dates.append(pd.Timestamp(dates[-1]))
-    end_date = max(all_dates) if all_dates else pd.Timestamp.utcnow().normalize()
+
+def _data_end(c_series, s_series):
+    ends = [pd.Timestamp(d[-1]) for ser in (c_series, s_series) for _n, (d, _c) in ser.items() if len(d)]
+    return max(ends) if ends else pd.Timestamp.utcnow().normalize()
+
+
+def build_view(stocks, c_series, s_series, book, start_date=None, end_date=None, label="", desc=""):
+    """Everything the dashboard shows for one tab. `book` is a run_full()
+    result; the tab shows the deals ENTERED in [start_date, end_date] (with
+    their full outcome, even if it came later) and capital use inside it."""
+    data_end = _data_end(c_series, s_series)
+    start = pd.Timestamp(start_date) if start_date is not None else book["start"]
+    end = min(pd.Timestamp(end_date), data_end) if end_date is not None else data_end
+    is_current = end >= data_end
+    inwin = lambda d: start <= pd.Timestamp(d) <= end
+    closed = [t for t in book["closed"] if inwin(t["entry_date"])]
+    openp = [t for t in book["openp"] if inwin(t["entry_date"])]
+    pending = book["pending"] if is_current else []
+    skipped = [x for x in book["skipped"] if inwin(x["fire_date"])]
+    a_closed = [x for x in book["a_closed"] if inwin(x["deal_entry_date"])]
+    a_open = [x for x in book["a_open"] if inwin(x["deal_entry_date"])]
+    a_skipped = [x for x in book["a_skipped"] if inwin(x["buy_date"])]
+    a_all = book["a_closed"] + book["a_open"]
+    pick = lambda rows, u: [r for r in rows if r["universe"] == u]
 
     # buy-and-hold basket: leave out stocks whose split artifact falls inside this view
-    tainted = {(a["universe"], a["stock"]) for a in ARTIFACTS if pd.Timestamp(a["date"]) >= pd.Timestamp(start_date)}
-    c_series = {k: v for k, v in c_series.items() if ("combined", k) not in tainted}
-    s_series = {k: v for k, v in s_series.items() if ("smallcap", k) not in tainted}
-    total_series = {f"C:{k}": v for k, v in c_series.items()}
-    total_series.update({f"S:{k}": v for k, v in s_series.items()})
+    tainted = {(a["universe"], a["stock"]) for a in ARTIFACTS if start <= pd.Timestamp(a["date"]) <= end}
+    c_ser = {k: v for k, v in c_series.items() if ("combined", k) not in tainted}
+    s_ser = {k: v for k, v in s_series.items() if ("smallcap", k) not in tainted}
+    total_series = {f"C:{k}": v for k, v in c_ser.items()}
+    total_series.update({f"S:{k}": v for k, v in s_ser.items()})
+
+    def block(u):
+        if u == "total":
+            return build_block(closed, openp, total_series, start, end, pending, skipped,
+                               (a_closed, a_open, len(a_skipped)), book["legs"], a_all)
+        ser = c_ser if u == "combined" else s_ser
+        return build_block(pick(closed, u), pick(openp, u), ser, start, end, pick(pending, u), pick(skipped, u),
+                           (pick(a_closed, u), pick(a_open, u), None), pick(book["legs"], u), pick(a_all, u))
 
     return {
+        "view_label": label,
+        "view_desc": desc,
+        "is_current": bool(is_current),
         "data_exclusions": [dict(a, baseline_dropped=(a["universe"], a["stock"]) in tainted) for a in ARTIFACTS],
         "generated_at": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
-        "start_date": pd.Timestamp(start_date).strftime("%Y-%m-%d"),
-        "data_as_of": end_date.strftime("%Y-%m-%d"),
+        "start_date": start.strftime("%Y-%m-%d"),
+        "end_date": end.strftime("%Y-%m-%d"),
+        "data_as_of": data_end.strftime("%Y-%m-%d"),
         "trade_size": TRADE_SIZE,
+        "addon_size": ADDON_SIZE,
         "realism": dict(entry_mode=ENTRY_MODE, max_open_positions=MAX_OPEN_POSITIONS,
-                        max_capital_rs=MAX_CAPITAL_RS, priority=PRIORITY,
+                        max_capital_rs=MAX_CAPITAL_RS, addon_pot_rs=ADDON_POT_RS, priority=PRIORITY,
                         entry_signals=list(ENTRY_SIGNALS),
                         hard_stop_pct=HARD_STOP_PCT, backstop_pct=BACKSTOP_PCT, arm_pct=RATCHET_ARM_PCT,
                         lock_pct=RATCHET_LOCK_PCT, trail_atr=RATCHET_TRAIL_ATR,
@@ -1370,14 +1468,9 @@ def build_view(stocks, c_series, s_series, start_date):
                           f"+{ADDON_START_PCT + (ADDON_MAX_RUNGS - 1) * ADDON_STEP_PCT:g}%)" if ADDON_MAX_RUNGS else "")
                        + f"; sold with the position (a re-buy leg ladders from its own entry); separate pot of "
                        f"Rs {ADDON_POT_RS:,.0f} (outside the main budget)") if ADDON_ENABLED else None,
-        "combined": build_block(c_closed, c_open, c_series, start_date, end_date,
-                                pick(pending, "combined"), pick(skipped, "combined"),
-                                (pick(a_closed, "combined"), pick(a_open, "combined"), None)),
-        "smallcap": build_block(s_closed, s_open, s_series, start_date, end_date,
-                                pick(pending, "smallcap"), pick(skipped, "smallcap"),
-                                (pick(a_closed, "smallcap"), pick(a_open, "smallcap"), None)),
-        "total": build_block(closed, openp, total_series, start_date, end_date, pending, skipped,
-                             (a_closed, a_open, a_skipped)),
+        "combined": block("combined"),
+        "smallcap": block("smallcap"),
+        "total": block("total"),
     }
 
 
@@ -1385,21 +1478,77 @@ def main():
     c_stocks, c_series = collect_combined()
     s_stocks, s_series = collect_smallcap()
     stocks = c_stocks + s_stocks
+    data_end = _data_end(c_series, s_series)
+    live = run_full(stocks, START_DATE)
+    hist = run_full(stocks, HISTORY_START_DATE)
     views = {
-        "live": build_view(stocks, c_series, s_series, START_DATE),
-        "ytd": build_view(stocks, c_series, s_series, YTD_START_DATE),
+        "live": build_view(stocks, c_series, s_series, live, START_DATE, None,
+                           f"Since go-live ({START_DATE:%d %b %Y})",
+                           f"Live since go-live on {START_DATE:%d %b %Y} -- nothing before this date counts"),
+        "all": build_view(stocks, c_series, s_series, hist, HISTORY_START_DATE, None,
+                          f"All years ({HISTORY_START_DATE:%b %Y} onwards)",
+                          f"Backtest: one continuous book from {HISTORY_START_DATE:%d %b %Y} with the same rules and "
+                          f"realistic fills, re-derived every run"),
     }
+    for y in range(HISTORY_START_DATE.year, data_end.year + 1):
+        a = max(pd.Timestamp(f"{y}-01-01"), HISTORY_START_DATE)
+        b = min(pd.Timestamp(f"{y}-12-31"), data_end)
+        views[f"y{y}"] = build_view(stocks, c_series, s_series, hist, a, b, str(y) + (" (to date)" if b >= data_end else ""),
+                                    f"Backtest year {y} ({a:%d %b} to {b:%d %b %Y}): deals entered in {y} from the "
+                                    f"continuous book, each followed to its real exit even if that came later; capital "
+                                    f"use is within the year")
 
+    prices = chart_prices(stocks, views)
+    deals_store = _dedupe_deals(views)
     with open(OUT_PATH, "w") as f:
-        # DRYRUN_VIEWS holds both views; DRYRUN_DATA stays = the live view so
-        # anything reading the old single-view shape keeps working.
-        f.write("window.DRYRUN_VIEWS = ")
-        json.dump(views, f)
+        # DRYRUN_VIEWS holds every tab; deals and add-ons are stored once in
+        # DRYRUN_DEALS and each tab lists their keys (the dashboard joins them
+        # back on load). DRYRUN_DATA stays = the live view.
+        f.write("window.DRYRUN_DEALS = ")
+        json.dump(_round_floats(deals_store), f, separators=(",", ":"))
+        f.write(";\nwindow.DRYRUN_VIEWS = ")
+        json.dump(_round_floats(views), f, separators=(",", ":"))
         f.write(";\nwindow.DRYRUN_DATA = window.DRYRUN_VIEWS.live;\n")
         # daily bars for the click-a-trade candlestick charts
         f.write("window.DRYRUN_PRICES = ")
-        json.dump(chart_prices(stocks, views), f, separators=(",", ":"))
+        json.dump(prices, f, separators=(",", ":"))
         f.write(";\n")
+
+
+def _round_floats(o, nd=4):
+    if isinstance(o, float):
+        return round(o, nd)
+    if isinstance(o, dict):
+        return {k: _round_floats(v, nd) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_round_floats(v, nd) for v in o]
+    return o
+
+
+def _dedupe_deals(views):
+    """Move every deal / add-on record into one store; blocks keep key lists
+    (deal_keys / addons.deal_keys). Keys are book-qualified, so the go-live
+    book and the history book never share records."""
+    store = {}
+    for vk, v in views.items():
+        book = "live" if vk == "live" else "hist"
+        for u in ("combined", "smallcap", "total"):
+            blk = v[u]
+            keys = []
+            for d in blk["deals"]:
+                k = f'{book}|D|{d["universe"]}|{d["stock"]}|{d["entry_date"]}'
+                store[k] = d
+                keys.append(k)
+            blk["deal_keys"] = keys
+            del blk["deals"]
+            akeys = []
+            for a in blk["addons"]["deals"]:
+                k = f'{book}|A|{a["universe"]}|{a["stock"]}|{a["buy_date"]}|{a["level_pct"]}|{a.get("parent_entry_date")}'
+                store[k] = a
+                akeys.append(k)
+            blk["addons"]["deal_keys"] = akeys
+            del blk["addons"]["deals"]
+    return store
 
 
 if __name__ == "__main__":
