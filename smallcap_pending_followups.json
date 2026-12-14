@@ -40,5 +40,75 @@
     "fire_bar": 1326,
     "fire_date": "14-12-2026",
     "entry_close": 559.1
+  },
+  {
+    "stock": "AURIONPRO",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 651.6
+  },
+  {
+    "stock": "BBOX",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 1054.05
+  },
+  {
+    "stock": "CUPID",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 438.95
+  },
+  {
+    "stock": "INOXGREEN",
+    "signal": "REBOUND",
+    "fire_bar": 1005,
+    "fire_date": "14-12-2026",
+    "entry_close": 110.99
+  },
+  {
+    "stock": "KITEX",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 174.9
+  },
+  {
+    "stock": "PCJEWELLER",
+    "signal": "REV",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 13.29
+  },
+  {
+    "stock": "PCJEWELLER",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 13.29
+  },
+  {
+    "stock": "QPOWER",
+    "signal": "REBOUND",
+    "fire_bar": 447,
+    "fire_date": "14-12-2026",
+    "entry_close": 1645.0
+  },
+  {
+    "stock": "DBREALTY",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 81.59
+  },
+  {
+    "stock": "WEBELSOLAR",
+    "signal": "REBOUND",
+    "fire_bar": 1326,
+    "fire_date": "14-12-2026",
+    "entry_close": 68.93
   }
 ]
