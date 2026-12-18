@@ -19,5 +19,19 @@
     "fire_bar": 1238,
     "fire_date": "18-12-2026",
     "entry_close": 397.2
+  },
+  {
+    "stock": "AARTIPHARM",
+    "signal": "MOM",
+    "fire_bar": 957,
+    "fire_date": "18-12-2026",
+    "entry_close": 1242.0
+  },
+  {
+    "stock": "PGIL",
+    "signal": "MOM",
+    "fire_bar": 1238,
+    "fire_date": "18-12-2026",
+    "entry_close": 1699.5
   }
 ]
