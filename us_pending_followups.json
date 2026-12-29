@@ -392,73 +392,45 @@
     "entry_close": 37.1
   },
   {
-    "ticker": "BTU",
-    "signal": "SURGE",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 16.94
+    "ticker": "KSS",
+    "signal": "SPRED",
+    "fire_bar": 1315,
+    "fire_date": "28-12-2026",
+    "entry_close": 22.62
   },
   {
-    "ticker": "CLSK",
+    "ticker": "TENB",
+    "signal": "MOM",
+    "fire_bar": 1315,
+    "fire_date": "28-12-2026",
+    "entry_close": 57.96
+  },
+  {
+    "ticker": "WRBY",
+    "signal": "REV",
+    "fire_bar": 1315,
+    "fire_date": "28-12-2026",
+    "entry_close": 18.33
+  },
+  {
+    "ticker": "YOU",
+    "signal": "SPRED",
+    "fire_bar": 1315,
+    "fire_date": "28-12-2026",
+    "entry_close": 58.12
+  },
+  {
+    "ticker": "YOU",
     "signal": "A5",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 5.29
+    "fire_bar": 1315,
+    "fire_date": "28-12-2026",
+    "entry_close": 58.12
   },
   {
-    "ticker": "CLSK",
+    "ticker": "YOU",
     "signal": "MOM",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 5.29
-  },
-  {
-    "ticker": "DAN",
-    "signal": "SURGE",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 22.45
-  },
-  {
-    "ticker": "DAN",
-    "signal": "MOM",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 22.45
-  },
-  {
-    "ticker": "LBRT",
-    "signal": "SURGE",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 13.54
-  },
-  {
-    "ticker": "LBRT",
-    "signal": "MOM",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 13.54
-  },
-  {
-    "ticker": "LYFT",
-    "signal": "SURGE",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 16.22
-  },
-  {
-    "ticker": "MARA",
-    "signal": "MOM",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 4.9
-  },
-  {
-    "ticker": "PTEN",
-    "signal": "SURGE",
-    "fire_bar": 1314,
-    "fire_date": "24-12-2026",
-    "entry_close": 11.02
+    "fire_bar": 1315,
+    "fire_date": "28-12-2026",
+    "entry_close": 58.12
   }
 ]
