@@ -392,45 +392,38 @@
     "entry_close": 37.1
   },
   {
-    "ticker": "KSS",
+    "ticker": "DAVE",
     "signal": "SPRED",
-    "fire_bar": 1315,
-    "fire_date": "28-12-2026",
-    "entry_close": 22.62
+    "fire_bar": 1316,
+    "fire_date": "29-12-2026",
+    "entry_close": 217.25
+  },
+  {
+    "ticker": "DAVE",
+    "signal": "REV",
+    "fire_bar": 1316,
+    "fire_date": "29-12-2026",
+    "entry_close": 217.25
   },
   {
     "ticker": "TENB",
     "signal": "MOM",
-    "fire_bar": 1315,
-    "fire_date": "28-12-2026",
-    "entry_close": 57.96
-  },
-  {
-    "ticker": "WRBY",
-    "signal": "REV",
-    "fire_bar": 1315,
-    "fire_date": "28-12-2026",
-    "entry_close": 18.33
+    "fire_bar": 1316,
+    "fire_date": "29-12-2026",
+    "entry_close": 59.51
   },
   {
     "ticker": "YOU",
     "signal": "SPRED",
-    "fire_bar": 1315,
-    "fire_date": "28-12-2026",
-    "entry_close": 58.12
-  },
-  {
-    "ticker": "YOU",
-    "signal": "A5",
-    "fire_bar": 1315,
-    "fire_date": "28-12-2026",
-    "entry_close": 58.12
+    "fire_bar": 1316,
+    "fire_date": "29-12-2026",
+    "entry_close": 59.76
   },
   {
     "ticker": "YOU",
     "signal": "MOM",
-    "fire_bar": 1315,
-    "fire_date": "28-12-2026",
-    "entry_close": 58.12
+    "fire_bar": 1316,
+    "fire_date": "29-12-2026",
+    "entry_close": 59.76
   }
 ]
