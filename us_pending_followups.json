@@ -392,45 +392,66 @@
     "entry_close": 37.1
   },
   {
-    "ticker": "ETSY",
-    "signal": "REV",
-    "fire_bar": 1317,
-    "fire_date": "30-12-2026",
-    "entry_close": 68.84
-  },
-  {
     "ticker": "GSHD",
     "signal": "REV",
-    "fire_bar": 1317,
-    "fire_date": "30-12-2026",
-    "entry_close": 36.2
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 36.12
   },
   {
-    "ticker": "PENG",
+    "ticker": "PI",
     "signal": "REV",
-    "fire_bar": 1317,
-    "fire_date": "30-12-2026",
-    "entry_close": 37.14
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 191.54
+  },
+  {
+    "ticker": "POWL",
+    "signal": "REV",
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 153.31
+  },
+  {
+    "ticker": "RDNT",
+    "signal": "REV",
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 58.17
+  },
+  {
+    "ticker": "ROAD",
+    "signal": "REV",
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 68.165
+  },
+  {
+    "ticker": "SIG",
+    "signal": "REV",
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 89.21
   },
   {
     "ticker": "TENB",
     "signal": "SURGE",
-    "fire_bar": 1317,
-    "fire_date": "30-12-2026",
-    "entry_close": 62.28
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 61.83
   },
   {
-    "ticker": "TENB",
-    "signal": "MOM",
-    "fire_bar": 1317,
-    "fire_date": "30-12-2026",
-    "entry_close": 62.28
+    "ticker": "WRBY",
+    "signal": "REV",
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 17.28
   },
   {
     "ticker": "YOU",
     "signal": "SPRED",
-    "fire_bar": 1317,
-    "fire_date": "30-12-2026",
-    "entry_close": 58.24
+    "fire_bar": 1318,
+    "fire_date": "31-12-2026",
+    "entry_close": 55.13
   }
 ]
