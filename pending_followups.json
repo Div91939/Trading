@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "stock": "SWITCHTE",
+    "signal": "MOM",
+    "fire_bar": 1348,
+    "fire_date": "01-01-2027",
+    "entry_close": 167.0
+  }
+]
